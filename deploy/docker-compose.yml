@@ -1,19 +1,17 @@
-# Compose de produção. O CI copia este arquivo para o diretório do stack na VPS a cada deploy;
-# lá fica só o .env (ver docs/deploy.md).
-name: treino-hibrido
-
+# Stack de produção (Portainer → Stacks → Repository). Ver docs/deploy.md.
+# Precisa da rede "proxy", a mesma do Nginx Proxy Manager.
 services:
   db:
     image: postgres:17-alpine
     restart: unless-stopped
     environment:
-      POSTGRES_USER: ${POSTGRES_USER:-treino}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env}
-      POSTGRES_DB: ${POSTGRES_DB:-treino}
+      POSTGRES_USER: treino
+      POSTGRES_PASSWORD: ${SENHA_POSTGRES:?}
+      POSTGRES_DB: treino
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      test: ["CMD-SHELL", "pg_isready -U treino -d treino"]
       interval: 5s
       timeout: 3s
       retries: 10
@@ -22,7 +20,7 @@ services:
     image: ghcr.io/samueldamatta/treino-hibrido:${IMAGE_TAG:-latest}
     restart: unless-stopped
     environment:
-      DATABASE_URL: ${DATABASE_URL:-postgres://${POSTGRES_USER:-treino}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-treino}}
+      DATABASE_URL: postgres://treino:${SENHA_POSTGRES}@db:5432/treino
       RUST_LOG: ${RUST_LOG:-info}
     depends_on:
       db:
@@ -36,7 +34,6 @@ services:
 networks:
   proxy:
     external: true
-    name: ${NPM_NETWORK:-npm_default}
 
 volumes:
   pgdata:
