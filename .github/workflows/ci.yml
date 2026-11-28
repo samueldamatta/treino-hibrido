@@ -74,7 +74,7 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
-  # A stack do Portainer re-puxa a imagem quando o webhook é chamado (ver docs/deploy.md).
+  # O webhook redeploya a stack com o commit novo e o compose baixa a imagem (ver docs/deploy.md).
   deploy:
     needs: image
     runs-on: ubuntu-latest
@@ -85,7 +85,7 @@ jobs:
           WEBHOOK: ${{ secrets.PORTAINER_WEBHOOK_URL }}
         run: |
           if [ -z "$WEBHOOK" ]; then
-            echo "::notice::Sem PORTAINER_WEBHOOK_URL: a stack atualiza pelo polling do Portainer."
-            exit 0
+            echo "::error::Defina o secret PORTAINER_WEBHOOK_URL no environment production."
+            exit 1
           fi
           curl -fsS -X POST "$WEBHOOK"
