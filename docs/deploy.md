@@ -6,7 +6,7 @@ Todo push e PR roda os testes do backend e o build do front ([ci.yml](../.github
 internet ─► Nginx Proxy Manager (:443) ─► treino-hibrido:8080 ─► db:5432
 ```
 
-A stack usa a rede Docker `proxy`, a mesma do Nginx Proxy Manager (a stack `proxy` do Educai já a cria).
+A stack entra na rede Docker do Nginx Proxy Manager. O padrão é `proxy` (a da stack `proxy` do Educai); se a sua tiver outro nome, confira em **Networks** no Portainer e defina `REDE_PROXY`.
 
 ## 1. Subdomínio DuckDNS
 
@@ -30,6 +30,7 @@ Em **Environment variables**:
 | Variável | Exemplo |
 | --- | --- |
 | `SENHA_POSTGRES` | senha forte, sem `@`, `:` ou `/` (entra numa URL do Postgres) |
+| `REDE_PROXY` | opcional, padrão `proxy`: rede do Nginx Proxy Manager |
 | `IMAGE_TAG` | opcional, padrão `latest` |
 | `RUST_LOG` | opcional, padrão `info` |
 

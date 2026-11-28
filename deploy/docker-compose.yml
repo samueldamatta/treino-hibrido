@@ -1,5 +1,5 @@
 # Stack de produção (Portainer → Stacks → Repository). Ver docs/deploy.md.
-# Precisa da rede "proxy", a mesma do Nginx Proxy Manager.
+# Precisa da rede do Nginx Proxy Manager (REDE_PROXY, padrão "proxy").
 services:
   db:
     image: postgres:17-alpine
@@ -36,6 +36,7 @@ services:
 networks:
   proxy:
     external: true
+    name: ${REDE_PROXY:-proxy}
 
 volumes:
   pgdata:
