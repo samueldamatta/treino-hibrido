@@ -1,6 +1,6 @@
 # Deploy na VPS com Portainer
 
-Todo push e PR roda os testes do backend e o build do front ([ci.yml](../.github/workflows/ci.yml)). Num push na `main`, se os dois passarem, o CI publica a imagem em `ghcr.io/samueldamatta/treino-hibrido` (tags `latest` e `<sha do commit>`) e chama o webhook da stack no Portainer, que re-puxa a imagem e recria o app. Se os testes falharem, nada é publicado.
+Todo push e PR roda os testes do backend e o build do front ([ci.yml](../.github/workflows/ci.yml)). Num push na `main`, se os dois passarem, o CI publica a imagem em `ghcr.io/samueldamatta/treino-hibrido` (tags `latest` e `<sha do commit>`) e chama o webhook da stack no Portainer. A stack redeploya com o commit novo e, como o app tem `pull_policy: always`, baixa a imagem nova. Se os testes falharem, nada é publicado.
 
 ```text
 internet ─► Nginx Proxy Manager (:443) ─► treino-hibrido:8080 ─► db:5432
@@ -23,7 +23,7 @@ Portainer → **Stacks → Add stack** → nome `treino-hibrido` → **Repositor
 - Repository URL: `https://github.com/samueldamatta/treino-hibrido`
 - Reference: `refs/heads/main`
 - Compose path: `deploy/docker-compose.yml`
-- **GitOps updates**: ligado, mecanismo **Webhook**, com *Re-pull image* marcado. Copie a URL do webhook.
+- **GitOps updates**: ligado, mecanismo **Webhook**. Copie a URL do webhook. *Re-pull image* e *Force redeployment* são da Business Edition e não fazem falta.
 
 Em **Environment variables**:
 
@@ -35,7 +35,7 @@ Em **Environment variables**:
 
 **Deploy.**
 
-Se a sua versão do Portainer não oferecer o webhook, escolha **Polling** (ex.: `5m`) com *Re-pull image* marcado e pule o passo 4: a stack pega a imagem nova no próximo ciclo.
+Não use **Polling**: ele pode ver o commit novo antes de a imagem ficar pronta e subir a versão anterior.
 
 ## 4. Webhook no GitHub
 
