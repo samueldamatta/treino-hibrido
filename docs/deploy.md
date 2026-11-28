@@ -1,88 +1,58 @@
-# Deploy
+# Deploy na VPS com Portainer
 
-Todo push e PR roda os testes do backend e o build do front ([ci.yml](../.github/workflows/ci.yml)). Num push na `main`, se os dois passarem, o CI:
+Todo push e PR roda os testes do backend e o build do front ([ci.yml](../.github/workflows/ci.yml)). Num push na `main`, se os dois passarem, o CI publica a imagem em `ghcr.io/samueldamatta/treino-hibrido` (tags `latest` e `<sha do commit>`) e chama o webhook da stack no Portainer, que re-puxa a imagem e recria o app. Se os testes falharem, nada é publicado.
 
-1. builda a imagem e publica em `ghcr.io/samueldamatta/treino-hibrido` com as tags `latest` e `<sha do commit>`;
-2. copia [deploy/docker-compose.yml](../deploy/docker-compose.yml) para o diretório do stack na VPS por SSH;
-3. roda `docker compose pull && docker compose up -d` nesse diretório.
+```text
+internet ─► Nginx Proxy Manager (:443) ─► treino-hibrido:8080 ─► db:5432
+```
 
-Se os testes falharem, nada é publicado nem deployado.
+A stack usa a rede Docker `proxy`, a mesma do Nginx Proxy Manager (a stack `proxy` do Educai já a cria).
 
-## 1. Preparar a VPS (uma vez)
+## 1. Subdomínio DuckDNS
 
-Pressupõe Docker com o plugin compose, Portainer CE e Nginx Proxy Manager (NPM) já rodando.
+Em [duckdns.org](https://www.duckdns.org), crie um subdomínio (ex.: `treino-hibrido.duckdns.org`) apontando para o IP da VPS.
 
-1. Crie um usuário só para deploy, no grupo `docker`:
+## 2. Imagem pública no GHCR
 
-   ```sh
-   sudo adduser --disabled-password deploy
-   sudo usermod -aG docker deploy
-   ```
+O primeiro push na `main` cria o pacote como privado. Em *github.com/samueldamatta → Packages → treino-hibrido → Package settings*, mude a visibilidade para **Public**. A imagem não leva conteúdo do Programa ([ADR 0001](adr/0001-programa-fora-do-repositorio.md)).
 
-2. Gere uma chave dedicada (na sua máquina, sem senha):
+## 3. Stack no Portainer
 
-   ```sh
-   ssh-keygen -t ed25519 -f deploy_treino -N "" -C "github-actions treino-hibrido"
-   ```
+Portainer → **Stacks → Add stack** → nome `treino-hibrido` → **Repository**:
 
-   O `deploy` não tem senha, então autorize a chave pela sua conta de admin na VPS, colando o conteúdo de `deploy_treino.pub`:
+- Repository URL: `https://github.com/samueldamatta/treino-hibrido`
+- Reference: `refs/heads/main`
+- Compose path: `deploy/docker-compose.yml`
+- **GitOps updates**: ligado, mecanismo **Webhook**, com *Re-pull image* marcado. Copie a URL do webhook.
 
-   ```sh
-   sudo -u deploy sh -c 'umask 077; mkdir -p ~/.ssh; cat >> ~/.ssh/authorized_keys'
-   ```
+Em **Environment variables**:
 
-3. Crie o diretório do stack e o `.env` a partir de [deploy/.env.example](../deploy/.env.example):
-
-   ```sh
-   sudo -u deploy mkdir -p /home/deploy/treino-hibrido
-   sudo -u deploy nano /home/deploy/treino-hibrido/.env
-   ```
-
-4. Descubra a rede do NPM e coloque em `NPM_NETWORK` no `.env`:
-
-   ```sh
-   docker network ls   # algo como npm_default ou nginx-proxy-manager_default
-   ```
-
-O stack é gerenciado pelo compose direto no disco, então o Portainer o mostra como *Limited* (dá para ver logs e containers, mas não editar por lá).
-
-## 2. Secrets do GitHub
-
-Em *Settings → Environments*, crie o environment `production` e cadastre:
-
-| Secret | Valor |
+| Variável | Exemplo |
 | --- | --- |
-| `VPS_HOST` | IP ou hostname da VPS |
-| `VPS_PORT` | porta SSH (opcional, padrão 22) |
-| `VPS_USER` | `deploy` |
-| `VPS_SSH_KEY` | conteúdo de `deploy_treino` (a chave privada) |
-| `VPS_KNOWN_HOSTS` | saída de `ssh-keyscan -p PORTA SEU_HOST` |
-| `VPS_STACK_DIR` | `/home/deploy/treino-hibrido` |
+| `SENHA_POSTGRES` | senha forte, sem `@`, `:` ou `/` (entra numa URL do Postgres) |
+| `IMAGE_TAG` | opcional, padrão `latest` |
+| `RUST_LOG` | opcional, padrão `info` |
 
-Apague a chave privada local depois de cadastrar.
+**Deploy.**
 
-## 3. Imagem pública no GHCR
+Se a sua versão do Portainer não oferecer o webhook, escolha **Polling** (ex.: `5m`) com *Re-pull image* marcado e pule o passo 4: a stack pega a imagem nova no próximo ciclo.
 
-O primeiro push cria o pacote como privado. Depois do primeiro deploy (que vai falhar no `pull`), abra o pacote em *github.com/samueldamatta → Packages → treino-hibrido → Package settings* e mude a visibilidade para **Public**. Rode o workflow de novo (*Re-run jobs*). A imagem não leva conteúdo do Programa ([ADR 0001](adr/0001-programa-fora-do-repositorio.md)).
+## 4. Webhook no GitHub
 
-## 4. Subdomínio DuckDNS
+Em *Settings → Environments*, crie o environment `production` com o secret `PORTAINER_WEBHOOK_URL` = URL copiada no passo 3.
 
-1. Entre em [duckdns.org](https://www.duckdns.org), crie um subdomínio (ex.: `treino-hibrido.duckdns.org`) e aponte para o IP público da VPS.
-2. Se o IP da VPS for fixo, não precisa de mais nada. Se mudar, agende a atualização na VPS:
+## 5. Proxy host no Nginx Proxy Manager
 
-   ```sh
-   (crontab -l 2>/dev/null; echo "*/5 * * * * curl -s 'https://www.duckdns.org/update?domains=SUBDOMINIO&token=TOKEN&ip=' >/dev/null") | crontab -
-   ```
+Em **Hosts → Proxy Hosts → Add Proxy Host**:
 
-## 5. Proxy host com HTTPS no NPM
+| Domain | Scheme | Forward Hostname | Port |
+| --- | --- | --- | --- |
+| `treino-hibrido.duckdns.org` | http | `treino-hibrido` | 8080 |
 
-Em *Hosts → Proxy Hosts → Add Proxy Host*:
+Marque *Block Common Exploits*. Na aba **SSL**, escolha *Request a new SSL Certificate* e marque *Force SSL* e *HTTP/2*.
 
-- **Details**: domínio `treino-hibrido.duckdns.org`, scheme `http`, forward hostname `treino-hibrido`, porta `8080`. Marque *Block Common Exploits* e *Websockets Support*.
-- **SSL**: *Request a new SSL Certificate* (Let's Encrypt), marque *Force SSL* e *HTTP/2 Support*.
-
-O hostname `treino-hibrido` é o alias do app na rede do NPM; o Postgres fica só na rede interna do stack. Confira em `https://treino-hibrido.duckdns.org/api/health` (deve responder 200).
+Confira em `https://treino-hibrido.duckdns.org/api/health` (deve responder 200).
 
 ## Voltar uma versão
 
-No `.env` da VPS, troque `IMAGE_TAG=latest` pelo SHA do commit desejado e rode `docker compose up -d` no diretório do stack. O próximo deploy só volta para a última versão se `IMAGE_TAG` voltar a `latest`.
+Na stack, troque `IMAGE_TAG` pelo SHA do commit desejado e clique em **Update the stack**. Enquanto ficar fixado, os deploys automáticos mantêm essa versão; volte para `latest` para seguir a `main`.
