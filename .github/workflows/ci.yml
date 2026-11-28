@@ -2,7 +2,6 @@ name: CI
 
 on:
   push:
-    branches: [main]
   pull_request:
 
 permissions:
@@ -84,7 +83,7 @@ jobs:
       cancel-in-progress: false
     env:
       TARGET: ${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}
-      PORT: ${{ secrets.VPS_PORT || '22' }}
+      SSH_PORT: ${{ secrets.VPS_PORT || '22' }}
       STACK_DIR: ${{ secrets.VPS_STACK_DIR }}
     steps:
       - uses: actions/checkout@v4
@@ -98,6 +97,6 @@ jobs:
           printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
           chmod 600 ~/.ssh/id_deploy ~/.ssh/known_hosts
       - name: Enviar compose de produção
-        run: scp -i ~/.ssh/id_deploy -P "$PORT" deploy/docker-compose.yml "$TARGET:$STACK_DIR/docker-compose.yml"
+        run: scp -i ~/.ssh/id_deploy -P "$SSH_PORT" deploy/docker-compose.yml "$TARGET:$STACK_DIR/docker-compose.yml"
       - name: Atualizar o stack
-        run: ssh -i ~/.ssh/id_deploy -p "$PORT" "$TARGET" "cd '$STACK_DIR' && docker compose pull && docker compose up -d --remove-orphans"
+        run: ssh -i ~/.ssh/id_deploy -p "$SSH_PORT" "$TARGET" "cd '$STACK_DIR' && docker compose pull && docker compose up -d --remove-orphans"
