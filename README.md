@@ -8,3 +8,18 @@ App web pessoal (mobile-first) para acompanhar um programa de musculação de 12
 - Deploy: Docker na VPS via GitHub Actions
 
 Vocabulário do domínio em [GLOSSARY.md](GLOSSARY.md). Decisões em [docs/adr](docs/adr).
+
+## Rodando
+
+```sh
+cp .env.example .env   # ajuste a senha do Postgres
+docker compose up --build
+```
+
+O app abre em http://localhost:8080 (porta configurável por `APP_PORT`). `GET /api/health` responde 200 quando o banco está conectado.
+
+### Desenvolvimento
+
+- Backend: `cd backend && DATABASE_URL=postgres://... cargo run` (as migrations rodam na subida).
+- Testes do backend: `cargo test` com `DATABASE_URL` apontando para um Postgres; cada teste cria o próprio banco.
+- Frontend: `cd frontend && npm install && npm run dev` (proxy de `/api` para `localhost:8080`).

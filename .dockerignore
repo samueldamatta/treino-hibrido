@@ -1,0 +1,10 @@
+.git
+**/target
+**/node_modules
+**/dist
+**/*.tsbuildinfo
+*.pdf
+seed/
+programa*.json
+.env
+.env.*
