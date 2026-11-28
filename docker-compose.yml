@@ -18,7 +18,7 @@ services:
     build: .
     restart: unless-stopped
     environment:
-      DATABASE_URL: postgres://${POSTGRES_USER:-treino}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-treino}
+      DATABASE_URL: ${DATABASE_URL:-postgres://${POSTGRES_USER:-treino}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-treino}}
       RUST_LOG: ${RUST_LOG:-info}
     ports:
       - "${APP_PORT:-8080}:8080"

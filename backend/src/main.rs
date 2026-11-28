@@ -1,4 +1,4 @@
-use std::{env, path::PathBuf};
+use std::{env, path::PathBuf, time::Duration};
 
 use sqlx::postgres::PgPoolOptions;
 use tower_http::trace::TraceLayer;
@@ -16,6 +16,7 @@ async fn main() {
 
     let db = PgPoolOptions::new()
         .max_connections(5)
+        .acquire_timeout(Duration::from_secs(3))
         .connect(&database_url)
         .await
         .expect("falha ao conectar no Postgres");
