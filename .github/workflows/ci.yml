@@ -74,29 +74,18 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
+  # A stack do Portainer re-puxa a imagem quando o webhook é chamado (ver docs/deploy.md).
   deploy:
     needs: image
     runs-on: ubuntu-latest
     environment: production
-    concurrency:
-      group: deploy-production
-      cancel-in-progress: false
-    env:
-      TARGET: ${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}
-      SSH_PORT: ${{ secrets.VPS_PORT || '22' }}
-      STACK_DIR: ${{ secrets.VPS_STACK_DIR }}
     steps:
-      - uses: actions/checkout@v4
-      - name: Configurar SSH
+      - name: Disparar o redeploy no Portainer
         env:
-          SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
-          KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+          WEBHOOK: ${{ secrets.PORTAINER_WEBHOOK_URL }}
         run: |
-          install -m 700 -d ~/.ssh
-          printf '%s\n' "$SSH_KEY" > ~/.ssh/id_deploy
-          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
-          chmod 600 ~/.ssh/id_deploy ~/.ssh/known_hosts
-      - name: Enviar compose de produção
-        run: scp -i ~/.ssh/id_deploy -P "$SSH_PORT" deploy/docker-compose.yml "$TARGET:$STACK_DIR/docker-compose.yml"
-      - name: Atualizar o stack
-        run: ssh -i ~/.ssh/id_deploy -p "$SSH_PORT" "$TARGET" "cd '$STACK_DIR' && docker compose pull && docker compose up -d --remove-orphans"
+          if [ -z "$WEBHOOK" ]; then
+            echo "::notice::Sem PORTAINER_WEBHOOK_URL: a stack atualiza pelo polling do Portainer."
+            exit 0
+          fi
+          curl -fsS -X POST "$WEBHOOK"
