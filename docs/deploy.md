@@ -19,11 +19,16 @@ Pressupõe Docker com o plugin compose, Portainer CE e Nginx Proxy Manager (NPM)
    sudo usermod -aG docker deploy
    ```
 
-2. Gere uma chave dedicada (na sua máquina, sem senha) e autorize no usuário `deploy`:
+2. Gere uma chave dedicada (na sua máquina, sem senha):
 
    ```sh
    ssh-keygen -t ed25519 -f deploy_treino -N "" -C "github-actions treino-hibrido"
-   ssh-copy-id -i deploy_treino.pub deploy@SEU_HOST
+   ```
+
+   O `deploy` não tem senha, então autorize a chave pela sua conta de admin na VPS, colando o conteúdo de `deploy_treino.pub`:
+
+   ```sh
+   sudo -u deploy sh -c 'umask 077; mkdir -p ~/.ssh; cat >> ~/.ssh/authorized_keys'
    ```
 
 3. Crie o diretório do stack e o `.env` a partir de [deploy/.env.example](../deploy/.env.example):
