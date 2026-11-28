@@ -46,3 +46,10 @@ async fn unknown_api_route_is_not_found(db: PgPool) {
 
     assert_eq!(get(app, "/api/nada").await.0, StatusCode::NOT_FOUND);
 }
+
+#[sqlx::test]
+async fn missing_asset_is_not_found(db: PgPool) {
+    let (app, _dir) = app_with_frontend(db);
+
+    assert_eq!(get(app, "/assets/nada.js").await.0, StatusCode::NOT_FOUND);
+}

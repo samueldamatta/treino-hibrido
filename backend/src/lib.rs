@@ -13,7 +13,10 @@ pub fn app(db: PgPool, static_dir: &Path) -> Router {
     let frontend =
         ServeDir::new(static_dir).fallback(ServeFile::new(static_dir.join("index.html")));
 
-    Router::new().nest("/api", api).fallback_service(frontend)
+    Router::new()
+        .nest("/api", api)
+        .nest_service("/assets", ServeDir::new(static_dir.join("assets")))
+        .fallback_service(frontend)
 }
 
 async fn health(State(db): State<PgPool>) -> StatusCode {
