@@ -1,0 +1,18 @@
+# Conteúdo do Programa e PDF ficam fora do git (ver docs/adr/0001)
+*.pdf
+seed/
+programa*.json
+
+# Rust
+target/
+
+# Node
+node_modules/
+dist/
+
+# Env
+.env
+.env.*
+!.env.example
+
+.DS_Store
