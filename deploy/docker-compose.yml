@@ -18,6 +18,8 @@ services:
 
   app:
     image: ghcr.io/samueldamatta/treino-hibrido:${IMAGE_TAG:-latest}
+    # Baixa a imagem a cada redeploy: o "Re-pull image" do Portainer é só da Business Edition.
+    pull_policy: always
     restart: unless-stopped
     environment:
       DATABASE_URL: postgres://treino:${SENHA_POSTGRES}@db:5432/treino
