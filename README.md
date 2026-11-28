@@ -5,7 +5,7 @@ App web pessoal (mobile-first) para acompanhar um programa de musculação de 12
 - Backend: Rust (Axum + SQLx)
 - Frontend: React (Vite)
 - Banco: Postgres
-- Deploy: Docker na VPS via GitHub Actions
+- Deploy: Docker na VPS via GitHub Actions (guia em [docs/deploy.md](docs/deploy.md))
 
 Vocabulário do domínio em [GLOSSARY.md](GLOSSARY.md). Decisões em [docs/adr](docs/adr).
 
