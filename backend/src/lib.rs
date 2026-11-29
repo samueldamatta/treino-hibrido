@@ -1,4 +1,5 @@
 pub mod auth;
+pub mod limitador;
 
 use std::path::Path;
 
@@ -15,7 +16,7 @@ use tower_http::services::{ServeDir, ServeFile};
 use auth::AuthState;
 
 pub fn app(db: PgPool, static_dir: &Path, senha_hash: String) -> Router {
-    let state = AuthState { db, senha_hash: senha_hash.into() };
+    let state = AuthState::new(db, senha_hash);
 
     let protegida = Router::new()
         .route("/sessao", get(|| async { StatusCode::NO_CONTENT }))

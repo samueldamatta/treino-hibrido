@@ -1,4 +1,4 @@
-use std::sync::Arc;
+use std::{sync::Arc, time::Duration};
 
 use argon2::{
     password_hash::{rand_core::OsRng, PasswordHash, PasswordHasher, PasswordVerifier, SaltString},
@@ -16,13 +16,28 @@ use serde::Deserialize;
 use sha2::{Digest, Sha256};
 use sqlx::PgPool;
 
+use crate::limitador::Limitador;
+
 const COOKIE: &str = "sessao";
 const DURACAO_DIAS: i64 = 90;
+const MAX_FALHAS: u32 = 5;
+const BLOQUEIO: Duration = Duration::from_secs(15 * 60);
 
 #[derive(Clone, FromRef)]
 pub struct AuthState {
     pub db: PgPool,
     pub senha_hash: Arc<str>,
+    pub limitador: Arc<Limitador>,
+}
+
+impl AuthState {
+    pub fn new(db: PgPool, senha_hash: String) -> Self {
+        Self {
+            db,
+            senha_hash: senha_hash.into(),
+            limitador: Arc::new(Limitador::new(MAX_FALHAS, BLOQUEIO)),
+        }
+    }
 }
 
 pub fn gerar_hash(senha: &str) -> String {
@@ -33,20 +48,30 @@ pub fn gerar_hash(senha: &str) -> String {
         .to_string()
 }
 
+pub fn hash_valido(hash: &str) -> bool {
+    PasswordHash::new(hash).is_ok()
+}
+
 #[derive(Deserialize)]
 pub struct Login {
     senha: String,
 }
 
 pub async fn login(State(st): State<AuthState>, Json(body): Json<Login>) -> Response {
+    if st.limitador.bloqueado() {
+        return StatusCode::TOO_MANY_REQUESTS.into_response();
+    }
     let hash = st.senha_hash.clone();
     let ok = tokio::task::spawn_blocking(move || senha_confere(&body.senha, &hash))
         .await
         .unwrap_or(false);
     if !ok {
+        st.limitador.registrar_falha();
         return StatusCode::UNAUTHORIZED.into_response();
     }
+    st.limitador.registrar_sucesso();
 
+    let _ = sqlx::query("DELETE FROM sessoes WHERE expira_em <= now()").execute(&st.db).await;
     let mut bytes = [0u8; 32];
     OsRng.fill_bytes(&mut bytes);
     let token = hex(&bytes);

@@ -75,6 +75,19 @@ async fn login_with_wrong_password_is_unauthorized_and_sets_no_cookie(db: PgPool
 }
 
 #[sqlx::test]
+async fn too_many_wrong_passwords_block_login_even_with_the_right_one(db: PgPool) {
+    let (app, _dir) = app(db);
+    for _ in 0..5 {
+        assert_eq!(send(&app, login("senha-errada")).await.status(), StatusCode::UNAUTHORIZED);
+    }
+
+    let res = send(&app, login(SENHA)).await;
+
+    assert_eq!(res.status(), StatusCode::TOO_MANY_REQUESTS);
+    assert!(res.headers().get(header::SET_COOKIE).is_none());
+}
+
+#[sqlx::test]
 async fn made_up_session_token_is_unauthorized(db: PgPool) {
     let (app, _dir) = app(db);
 
