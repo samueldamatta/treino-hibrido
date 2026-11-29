@@ -154,6 +154,21 @@ struct Prescricao {
     estado: Estado,
     exercicio: Exercicio,
     series_feitas: Vec<Serie>,
+    sugestao: Option<Sugestao>,
+}
+
+#[derive(Serialize)]
+struct Sugestao {
+    kg: f64,
+    kg_leve: Option<f64>,
+    // Prescrição de onde veio a carga, quando as repetições-alvo são outras.
+    referencia: Option<Referencia>,
+}
+
+#[derive(Serialize)]
+struct Referencia {
+    series: Option<i16>,
+    repeticoes: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -194,6 +209,11 @@ struct LinhaPrescricao {
     nome: String,
     video: Option<String>,
     com_carga: bool,
+    sug_kg: Option<f64>,
+    sug_kg_leve: Option<f64>,
+    sug_series: Option<i16>,
+    sug_repeticoes: Option<String>,
+    sug_mesmas_repeticoes: Option<bool>,
 }
 
 #[derive(sqlx::FromRow)]
@@ -202,6 +222,19 @@ struct LinhaSerie {
     #[sqlx(flatten)]
     serie: Serie,
 }
+
+// Carga sugerida para a Prescrição p: entre as outras Prescrições do mesmo Exercício com carga
+// registrada, a de mesmas repetições-alvo vem antes; depois a mais recente e a última Série dela.
+const SUGESTAO: &str = "\
+    SELECT s.kg::float8 AS kg, s.kg_leve::float8 AS kg_leve, op.series, op.repeticoes, \
+           op.repeticoes IS NOT DISTINCT FROM p.repeticoes AS mesmas_repeticoes \
+    FROM series s \
+    JOIN prescricoes op ON op.id = s.prescricao_id \
+    WHERE op.exercicio_id = p.exercicio_id AND op.id <> p.id AND s.kg IS NOT NULL \
+    ORDER BY mesmas_repeticoes DESC, \
+             min(s.registrada_em) OVER (PARTITION BY s.prescricao_id) DESC, \
+             s.numero DESC \
+    LIMIT 1";
 
 pub async fn treino(State(db): State<PgPool>, Path(id): Path<i64>) -> Result<Json<Treino>, StatusCode> {
     let cabecalho: LinhaCabecalho = sqlx::query_as(&format!(
@@ -218,17 +251,20 @@ pub async fn treino(State(db): State<PgPool>, Path(id): Path<i64>) -> Result<Jso
     .map_err(erro_do_banco)?
     .ok_or(StatusCode::NOT_FOUND)?;
 
-    let linhas: Vec<LinhaPrescricao> = sqlx::query_as(
+    let linhas: Vec<LinhaPrescricao> = sqlx::query_as(&format!(
         "SELECT b.id AS bloco_id, b.tipo, b.intervalo_seg, p.id, p.series, p.repeticoes, \
                 ec.prescricao_id IS NOT NULL AS concluido, \
-                e.id AS exercicio_id, e.nome, e.video, e.com_carga \
+                e.id AS exercicio_id, e.nome, e.video, e.com_carga, \
+                sug.kg AS sug_kg, sug.kg_leve AS sug_kg_leve, sug.series AS sug_series, \
+                sug.repeticoes AS sug_repeticoes, sug.mesmas_repeticoes AS sug_mesmas_repeticoes \
          FROM blocos b \
          JOIN prescricoes p ON p.bloco_id = b.id \
          JOIN exercicios e ON e.id = p.exercicio_id \
          LEFT JOIN exercicios_concluidos ec ON ec.prescricao_id = p.id \
+         LEFT JOIN LATERAL ({SUGESTAO}) sug ON true \
          WHERE b.treino_id = $1 \
-         ORDER BY b.ordem, p.ordem",
-    )
+         ORDER BY b.ordem, p.ordem"
+    ))
     .bind(id)
     .fetch_all(&db)
     .await
@@ -271,6 +307,12 @@ pub async fn treino(State(db): State<PgPool>, Path(id): Path<i64>) -> Result<Jso
             estado,
             exercicio: Exercicio { id: l.exercicio_id, nome: l.nome, video: l.video, com_carga: l.com_carga },
             series_feitas: feitas_por_prescricao.remove(&l.id).unwrap_or_default(),
+            sugestao: l.sug_kg.map(|kg| Sugestao {
+                kg,
+                kg_leve: l.sug_kg_leve,
+                referencia: (l.sug_mesmas_repeticoes != Some(true))
+                    .then_some(Referencia { series: l.sug_series, repeticoes: l.sug_repeticoes }),
+            }),
         });
     }
 

@@ -103,3 +103,58 @@ async fn bodyweight_sets_record_reps_and_drop_sets_record_a_heavy_and_a_light_pa
     assert_eq!((drop["numero"].clone(), drop["kg_leve"].clone(), drop["repeticoes_leve"].clone()), (json!(3), json!(30.0), json!(8)));
     assert_eq!(prescricao(&cliente, 1, "C", 0, 0).await["series_feitas"][0]["kg_leve"], 30.0);
 }
+
+#[sqlx::test]
+async fn the_suggested_load_is_the_last_set_of_the_same_exercise_with_the_same_target_reps(db: PgPool) {
+    let cliente = Cliente::com_programa(db).await;
+    let supino_3x12 = prescricao(&cliente, 1, "C", 1, 1).await;
+    let supino_3x15 = prescricao(&cliente, 1, "A", 1, 0).await;
+    registrar(&cliente, &supino_3x12, 3, json!({ "kg": 45, "repeticoes": 10 })).await;
+    registrar(&cliente, &supino_3x12, 1, json!({ "kg": 40, "repeticoes": 12 })).await;
+    // Mais recente, mas com outras repetições-alvo.
+    registrar(&cliente, &supino_3x15, 1, json!({ "kg": 30, "repeticoes": 15 })).await;
+
+    let proximo_3x12 = prescricao(&cliente, 5, "A", 0, 0).await;
+
+    assert_eq!(proximo_3x12["sugestao"], json!({ "kg": 45.0, "kg_leve": null, "referencia": null }));
+}
+
+#[sqlx::test]
+async fn without_the_same_target_reps_the_suggestion_comes_from_another_prescription_labeled(db: PgPool) {
+    let cliente = Cliente::com_programa(db).await;
+    let supino_3x15 = prescricao(&cliente, 1, "A", 1, 0).await;
+    registrar(&cliente, &supino_3x15, 1, json!({ "kg": 30, "repeticoes": 15 })).await;
+
+    let primeiro_3x12 = prescricao(&cliente, 1, "C", 1, 1).await;
+
+    assert_eq!(
+        primeiro_3x12["sugestao"],
+        json!({ "kg": 30.0, "kg_leve": null, "referencia": { "series": 3, "repeticoes": "15" } })
+    );
+}
+
+#[sqlx::test]
+async fn there_is_no_suggestion_without_history_elsewhere_or_for_bodyweight_exercises(db: PgPool) {
+    let cliente = Cliente::com_programa(db).await;
+    let supino = prescricao(&cliente, 1, "A", 1, 0).await;
+    let flexao = prescricao(&cliente, 1, "A", 1, 1).await;
+    registrar(&cliente, &supino, 1, json!({ "kg": 30, "repeticoes": 15 })).await;
+    registrar(&cliente, &flexao, 1, json!({ "repeticoes": 20 })).await;
+
+    assert_eq!(prescricao(&cliente, 1, "A", 1, 0).await["sugestao"], Value::Null);
+    assert_eq!(prescricao(&cliente, 1, "A", 1, 1).await["sugestao"], Value::Null);
+    assert_eq!(prescricao(&cliente, 1, "C", 0, 0).await["sugestao"], Value::Null);
+}
+
+#[sqlx::test]
+async fn a_set_with_heavy_and_light_parts_suggests_both(db: PgPool) {
+    let cliente = Cliente::com_programa(db).await;
+    let remada_6_12 = prescricao(&cliente, 1, "C", 0, 0).await;
+    registrar(&cliente, &remada_6_12, 3, json!({ "kg": 60, "repeticoes": 6, "kg_leve": 35, "repeticoes_leve": 12 })).await;
+
+    let remada_3x10 = prescricao(&cliente, 1, "C", 1, 0).await;
+
+    assert_eq!(remada_3x10["sugestao"]["kg"], 60.0);
+    assert_eq!(remada_3x10["sugestao"]["kg_leve"], 35.0);
+    assert_eq!(remada_3x10["sugestao"]["referencia"], json!({ "series": 3, "repeticoes": "6/12" }));
+}
