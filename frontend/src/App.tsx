@@ -2,22 +2,33 @@ import { useEffect, useState } from "react";
 import Login from "./Login";
 
 type Health = "verificando" | "ok" | "fora do ar";
-type Sessao = "verificando" | "ativa" | "ausente";
+type Sessao = "verificando" | "ativa" | "ausente" | "erro";
 
 export default function App() {
   const [sessao, setSessao] = useState<Sessao>("verificando");
 
-  useEffect(() => {
+  function verificar() {
+    setSessao("verificando");
     fetch("/api/sessao")
-      .then((res) => setSessao(res.ok ? "ativa" : "ausente"))
-      .catch(() => setSessao("ausente"));
-  }, []);
+      .then((res) => {
+        if (res.ok) setSessao("ativa");
+        else setSessao(res.status === 401 ? "ausente" : "erro");
+      })
+      .catch(() => setSessao("erro"));
+  }
+
+  useEffect(verificar, []);
 
   return (
     <main className="app">
       <h1>Treino Híbrido</h1>
       {sessao === "ausente" && <Login onLogin={() => setSessao("ativa")} />}
       {sessao === "ativa" && <Status />}
+      {sessao === "erro" && (
+        <p className="erro" role="alert">
+          Servidor fora do ar. <button onClick={verificar}>Tentar de novo</button>
+        </p>
+      )}
     </main>
   );
 }

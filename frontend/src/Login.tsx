@@ -2,7 +2,7 @@ import { FormEvent, useState } from "react";
 
 const ERROS: Record<number, string> = {
   401: "Senha incorreta.",
-  429: "Muitas tentativas erradas. Tente de novo em 15 minutos.",
+  429: "Muitas tentativas erradas. Espere alguns minutos e tente de novo.",
 };
 
 export default function Login({ onLogin }: { onLogin: () => void }) {
@@ -20,7 +20,12 @@ export default function Login({ onLogin }: { onLogin: () => void }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ senha }),
       });
-      if (res.ok) return onLogin();
+      if (res.ok) {
+        // O cookie é Secure: fora de HTTPS o navegador o descarta sem avisar.
+        const sessao = await fetch("/api/sessao");
+        if (sessao.ok) return onLogin();
+        return setErro("O navegador não guardou a sessão. Acesse pelo endereço com HTTPS.");
+      }
       setErro(ERROS[res.status] ?? "Não foi possível entrar. Tente de novo.");
     } catch {
       setErro("Sem conexão com o servidor.");
