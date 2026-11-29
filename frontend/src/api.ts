@@ -12,13 +12,23 @@ export type ResumoTreino = { id: number; letra: string; grupo: string; concluido
 export type Semana = { numero: number; etapa: Etapa; concluida: boolean; treinos: ResumoTreino[] };
 export type Programa = { semanas: Semana[] };
 
-export type Exercicio = { id: string; nome: string; video: string | null };
-export type Prescricao = {
+export type Exercicio = { id: string; nome: string; video: string | null; com_carga: boolean };
+export type Campos = {
+  kg: number | null;
+  repeticoes: number | null;
+  kg_leve: number | null;
+  repeticoes_leve: number | null;
+};
+export type Serie = Campos & { numero: number };
+export type Alvo = { series: number | null; repeticoes: string | null };
+// referencia: Prescrição de onde veio a carga quando as repetições-alvo são outras.
+export type Sugestao = { kg: number; kg_leve: number | null; referencia: Alvo | null };
+export type Prescricao = Alvo & {
   id: number;
-  series: number | null;
-  repeticoes: string | null;
   estado: Estado;
   exercicio: Exercicio;
+  series_feitas: Serie[];
+  sugestao: Sugestao | null;
 };
 export type Bloco = { tipo: TipoBloco; intervalo_seg: number; prescricoes: Prescricao[] };
 export type Treino = {
@@ -39,6 +49,8 @@ export class ErroApi extends Error {
 async function enviar(metodo: string, url: string, corpo?: unknown): Promise<Response> {
   const res = await fetch(url, {
     method: metodo,
+    // Termina de salvar mesmo se a página for fechada ou recarregada.
+    keepalive: metodo !== "GET",
     headers: corpo === undefined ? undefined : { "Content-Type": "application/json" },
     body: corpo === undefined ? undefined : JSON.stringify(corpo),
   });
@@ -57,6 +69,8 @@ export const api = {
     enviar(feito ? "PUT" : "DELETE", `/api/prescricoes/${prescricao}/conclusao`),
   trocarVideo: (exercicio: string, video: string | null) =>
     enviar("PUT", `/api/exercicios/${exercicio}/video`, { video }),
+  registrarSerie: (prescricao: number, numero: number, serie: Campos) =>
+    enviar("PUT", `/api/prescricoes/${prescricao}/series/${numero}`, serie),
 };
 
 export const ETAPAS: Record<Etapa, string> = { base: "Base", consolidacao: "Consolidação", alvo: "Alvo" };
@@ -70,9 +84,13 @@ export const TIPOS: Record<TipoBloco, string> = {
   seis_pesada_doze_leve: "6 pesada/12 leve",
 };
 
-export function textoPrescricao(p: Prescricao): string | null {
+export function textoPrescricao(p: Alvo): string | null {
   if (p.series === null || p.repeticoes === null) return null;
   return `${p.series} × ${p.repeticoes === "falha" ? "até a falha" : p.repeticoes}`;
+}
+
+export function formatarKg(kg: number): string {
+  return kg.toLocaleString("pt-BR", { maximumFractionDigits: 2, useGrouping: false });
 }
 
 export function textoIntervalo(seg: number): string {
