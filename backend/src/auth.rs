@@ -28,6 +28,8 @@ pub struct AuthState {
     pub db: PgPool,
     pub senha_hash: Arc<str>,
     pub limitador: Arc<Limitador>,
+    // Uma tentativa por vez: sem isso, chutes em paralelo passam todos pela checagem do limitador.
+    pub tentativa: Arc<tokio::sync::Mutex<()>>,
 }
 
 impl AuthState {
@@ -36,6 +38,7 @@ impl AuthState {
             db,
             senha_hash: senha_hash.into(),
             limitador: Arc::new(Limitador::new(MAX_FALHAS, BLOQUEIO)),
+            tentativa: Arc::default(),
         }
     }
 }
@@ -58,6 +61,7 @@ pub struct Login {
 }
 
 pub async fn login(State(st): State<AuthState>, Json(body): Json<Login>) -> Response {
+    let _vez = st.tentativa.lock().await;
     if st.limitador.bloqueado() {
         return StatusCode::TOO_MANY_REQUESTS.into_response();
     }

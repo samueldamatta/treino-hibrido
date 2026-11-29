@@ -88,6 +88,26 @@ async fn too_many_wrong_passwords_block_login_even_with_the_right_one(db: PgPool
 }
 
 #[sqlx::test]
+async fn parallel_wrong_passwords_cannot_exceed_the_attempt_limit(db: PgPool) {
+    let (app, _dir) = app(db);
+    let tentativas: Vec<_> = (0..20)
+        .map(|_| {
+            let app = app.clone();
+            tokio::spawn(async move { send(&app, login("senha-errada")).await.status() })
+        })
+        .collect();
+
+    let mut erradas = 0;
+    for t in tentativas {
+        if t.await.unwrap() == StatusCode::UNAUTHORIZED {
+            erradas += 1;
+        }
+    }
+
+    assert_eq!(erradas, 5);
+}
+
+#[sqlx::test]
 async fn made_up_session_token_is_unauthorized(db: PgPool) {
     let (app, _dir) = app(db);
 
