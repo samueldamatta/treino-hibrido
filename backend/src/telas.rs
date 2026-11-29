@@ -251,3 +251,52 @@ pub async fn treino(State(db): State<PgPool>, Path(id): Path<i64>) -> Result<Jso
         blocos: blocos.into_iter().map(|(_, b)| b).collect(),
     }))
 }
+
+#[derive(serde::Deserialize)]
+pub struct NovoVideo {
+    video: Option<String>,
+}
+
+pub async fn trocar_video(
+    State(db): State<PgPool>,
+    Path(id): Path<String>,
+    Json(corpo): Json<NovoVideo>,
+) -> StatusCode {
+    let video = match corpo.video.as_deref().map(str::trim).filter(|v| !v.is_empty()) {
+        None => None,
+        Some(link) => match video_do_youtube(link) {
+            Some(v) => Some(v),
+            None => return StatusCode::UNPROCESSABLE_ENTITY,
+        },
+    };
+    match sqlx::query("UPDATE exercicios SET video = $2 WHERE id = $1")
+        .bind(&id)
+        .bind(video)
+        .execute(&db)
+        .await
+    {
+        Ok(r) if r.rows_affected() == 0 => StatusCode::NOT_FOUND,
+        Ok(_) => StatusCode::NO_CONTENT,
+        Err(_) => StatusCode::SERVICE_UNAVAILABLE,
+    }
+}
+
+// Aceita links de compartilhar do celular e grava no formato do import (watch?v=).
+fn video_do_youtube(link: &str) -> Option<String> {
+    let resto = link.strip_prefix("https://").or_else(|| link.strip_prefix("http://"))?;
+    let (host, caminho) = resto.split_once('/')?;
+    let id = match host {
+        "youtu.be" => caminho.split(['?', '#']).next(),
+        "youtube.com" | "www.youtube.com" | "m.youtube.com" => {
+            if let Some(shorts) = caminho.strip_prefix("shorts/") {
+                shorts.split(['?', '#', '/']).next()
+            } else {
+                let query = caminho.strip_prefix("watch?")?;
+                query.split(['&', '#']).find_map(|par| par.strip_prefix("v="))
+            }
+        }
+        _ => None,
+    }?;
+    let valido = id.len() == 11 && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-');
+    valido.then(|| format!("https://www.youtube.com/watch?v={id}"))
+}

@@ -215,3 +215,61 @@ async fn a_workout_that_does_not_exist_is_not_found(db: PgPool) {
 
     assert_eq!(status, StatusCode::NOT_FOUND);
 }
+
+async fn video_do_supino(cliente: &Cliente) -> Value {
+    let id = cliente.id_do_treino(1, "A").await;
+    let treino = cliente.get(&format!("/api/treinos/{id}")).await;
+    treino["blocos"][1]["prescricoes"][0]["exercicio"]["video"].clone()
+}
+
+#[sqlx::test]
+async fn an_exercise_video_can_be_changed_and_youtube_share_links_are_accepted(db: PgPool) {
+    let cliente = Cliente::com_programa(db).await;
+    let uri = "/api/exercicios/supino-ficticio/video";
+
+    for link in [
+        "https://youtu.be/AbCdEfGh_-1?si=compartilhado",
+        "https://m.youtube.com/watch?v=AbCdEfGh_-1&t=30s",
+        "https://www.youtube.com/shorts/AbCdEfGh_-1",
+    ] {
+        let (status, _) = cliente.enviar(Method::PUT, uri, Some(json!({ "video": link }))).await;
+        assert_eq!(status, StatusCode::NO_CONTENT, "{link}");
+        assert_eq!(video_do_supino(&cliente).await, "https://www.youtube.com/watch?v=AbCdEfGh_-1", "{link}");
+    }
+}
+
+#[sqlx::test]
+async fn an_exercise_video_can_be_removed(db: PgPool) {
+    let cliente = Cliente::com_programa(db).await;
+
+    let (status, _) =
+        cliente.enviar(Method::PUT, "/api/exercicios/supino-ficticio/video", Some(json!({ "video": null }))).await;
+
+    assert_eq!(status, StatusCode::NO_CONTENT);
+    assert_eq!(video_do_supino(&cliente).await, Value::Null);
+}
+
+#[sqlx::test]
+async fn a_video_outside_youtube_is_refused_and_the_old_one_stays(db: PgPool) {
+    let cliente = Cliente::com_programa(db).await;
+    let antes = video_do_supino(&cliente).await;
+
+    for link in ["https://vimeo.com/123", "https://www.youtube.com/watch?v=curto", "nada"] {
+        let (status, _) = cliente
+            .enviar(Method::PUT, "/api/exercicios/supino-ficticio/video", Some(json!({ "video": link })))
+            .await;
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{link}");
+    }
+
+    assert_eq!(video_do_supino(&cliente).await, antes);
+}
+
+#[sqlx::test]
+async fn changing_the_video_of_an_exercise_that_does_not_exist_is_not_found(db: PgPool) {
+    let cliente = Cliente::com_programa(db).await;
+
+    let (status, _) =
+        cliente.enviar(Method::PUT, "/api/exercicios/inexistente/video", Some(json!({ "video": null }))).await;
+
+    assert_eq!(status, StatusCode::NOT_FOUND);
+}

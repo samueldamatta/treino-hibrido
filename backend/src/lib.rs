@@ -32,6 +32,7 @@ pub fn app(db: PgPool, static_dir: &Path, senha_hash: String) -> Router {
             "/prescricoes/{id}/conclusao",
             put(telas::concluir_exercicio).delete(telas::reabrir_exercicio),
         )
+        .route("/exercicios/{id}/video", put(telas::trocar_video))
         .fallback(|| async { StatusCode::NOT_FOUND })
         .layer(middleware::from_fn_with_state(state.clone(), auth::exigir_sessao));
 
