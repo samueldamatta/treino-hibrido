@@ -221,12 +221,13 @@ fn conferir_conteudo(arquivo: &Arquivo) -> Result<(), String> {
     Ok(())
 }
 
-// true quando o Exercício é novo no catálogo; se já existe, atualiza nome e vídeo.
+// true quando o Exercício é novo no catálogo; se já existe, atualiza nome e vídeo (menos vídeo editado no app).
 // com_carga não muda: mudaria o sentido das Séries já registradas.
 async fn gravar_exercicio(tx: &mut Transaction<'_, Postgres>, e: &Exercicio) -> Result<bool, Erro> {
     let novo = sqlx::query_scalar(
         "INSERT INTO exercicios (id, nome, video, com_carga) VALUES ($1, $2, $3, $4) \
-         ON CONFLICT (id) DO UPDATE SET nome = EXCLUDED.nome, video = EXCLUDED.video \
+         ON CONFLICT (id) DO UPDATE SET nome = EXCLUDED.nome, \
+             video = CASE WHEN exercicios.video_editado THEN exercicios.video ELSE EXCLUDED.video END \
          WHERE exercicios.com_carga = EXCLUDED.com_carga \
          RETURNING xmax = 0",
     )

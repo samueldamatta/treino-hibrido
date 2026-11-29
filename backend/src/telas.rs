@@ -269,7 +269,7 @@ pub async fn trocar_video(
             None => return StatusCode::UNPROCESSABLE_ENTITY,
         },
     };
-    match sqlx::query("UPDATE exercicios SET video = $2 WHERE id = $1")
+    match sqlx::query("UPDATE exercicios SET video = $2, video_editado = true WHERE id = $1")
         .bind(&id)
         .bind(video)
         .execute(&db)

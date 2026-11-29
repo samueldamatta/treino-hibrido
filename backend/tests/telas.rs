@@ -273,3 +273,23 @@ async fn changing_the_video_of_an_exercise_that_does_not_exist_is_not_found(db: 
 
     assert_eq!(status, StatusCode::NOT_FOUND);
 }
+
+#[sqlx::test]
+async fn reimporting_keeps_a_video_edited_in_the_app_and_updates_the_others(db: PgPool) {
+    let cliente = Cliente::com_programa(db.clone()).await;
+    let editado = "https://www.youtube.com/watch?v=EditadoNoAp";
+    cliente.enviar(Method::PUT, "/api/exercicios/supino-ficticio/video", Some(json!({ "video": editado }))).await;
+    let mut arquivo: Value = serde_json::from_str(FICTICIO).unwrap();
+    arquivo["exercicios"][2]["video"] = json!("https://www.youtube.com/watch?v=DoArquivo01");
+    arquivo["exercicios"][5]["video"] = json!("https://www.youtube.com/watch?v=DoArquivo02");
+
+    treino_hibrido::programa::importar(&db, &arquivo.to_string()).await.unwrap();
+
+    let id = cliente.id_do_treino(1, "A").await;
+    let treino = cliente.get(&format!("/api/treinos/{id}")).await;
+    assert_eq!(treino["blocos"][1]["prescricoes"][0]["exercicio"]["video"], editado);
+    assert_eq!(
+        treino["blocos"][2]["prescricoes"][0]["exercicio"]["video"],
+        "https://www.youtube.com/watch?v=DoArquivo02"
+    );
+}
