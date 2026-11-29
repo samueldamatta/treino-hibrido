@@ -103,7 +103,7 @@ async fn a_workout_shows_its_blocks_in_order_with_prescriptions_and_videos(db: P
     assert_eq!(flexao["estado"], "pendente");
     assert_eq!(
         flexao["exercicio"],
-        json!({ "id": "flexao-ficticia", "nome": "Flexão fictícia", "video": null })
+        json!({ "id": "flexao-ficticia", "nome": "Flexão fictícia", "video": null, "com_carga": false })
     );
     assert_eq!(
         treino["blocos"][1]["prescricoes"][0]["exercicio"]["video"],
