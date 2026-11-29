@@ -1,5 +1,5 @@
 import { FormEvent, useCallback, useEffect, useState } from "react";
-import { ErroApi, Exercicio, Prescricao, TIPOS, Treino, api, data, intervalo, prescricao } from "./api";
+import { ErroApi, Exercicio, Prescricao, TIPOS, Treino, api, formatarData, textoIntervalo, textoPrescricao } from "./api";
 
 export default function TreinoTela({ id }: { id: number }) {
   const [treino, setTreino] = useState<Treino | null>(null);
@@ -53,7 +53,7 @@ export default function TreinoTela({ id }: { id: number }) {
           <li key={i} className="bloco">
             <header>
               <span className="tipo">{TIPOS[b.tipo]}</span>
-              <span className="intervalo">Intervalo {intervalo(b.intervalo_seg)}</span>
+              <span className="intervalo">Intervalo {textoIntervalo(b.intervalo_seg)}</span>
             </header>
             {b.prescricoes.map((p) => (
               <LinhaPrescricao
@@ -69,7 +69,7 @@ export default function TreinoTela({ id }: { id: number }) {
       </ol>
 
       <div className="rodape">
-        {concluido && <p className="status">Concluído em {data(treino.concluido_em!)}</p>}
+        {concluido && <p className="status">Concluído em {formatarData(treino.concluido_em!)}</p>}
         <button
           className={concluido ? "secundario" : "principal"}
           disabled={salvando}
@@ -94,7 +94,8 @@ function LinhaPrescricao({
   onVideo: (video: string | null) => Promise<boolean>;
 }) {
   const [editando, setEditando] = useState(false);
-  const alvo = prescricao(p);
+  const texto = textoPrescricao(p);
+  const pulado = p.estado === "pulado";
 
   return (
     <div className={`prescricao ${p.estado}`}>
@@ -107,10 +108,10 @@ function LinhaPrescricao({
         />
         <span>
           <span className="nome">{p.exercicio.nome}</span>
-          {(alvo || p.estado === "pulado") && (
-            <span className="alvo">
-              {alvo}
-              {p.estado === "pulado" && <span className="pulado"> · pulado</span>}
+          {(texto || pulado) && (
+            <span className="texto-prescricao">
+              {texto}
+              {pulado && <span className="pulado"> · pulado</span>}
             </span>
           )}
         </span>

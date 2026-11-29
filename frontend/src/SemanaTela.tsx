@@ -1,4 +1,4 @@
-import { ETAPAS, Programa, data } from "./api";
+import { ETAPAS, Programa, formatarData } from "./api";
 import { ir } from "./rota";
 
 export default function SemanaTela({ programa, numero }: { programa: Programa; numero: number }) {
@@ -46,7 +46,7 @@ export default function SemanaTela({ programa, numero }: { programa: Programa; n
               <span className="letra">{t.letra}</span>
               <span className="grupo">{t.grupo}</span>
               <span className="status">
-                {t.concluido_em ? `Concluído em ${data(t.concluido_em)}` : "Pendente"}
+                {t.concluido_em ? `Concluído em ${formatarData(t.concluido_em)}` : "Pendente"}
               </span>
             </a>
           </li>

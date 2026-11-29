@@ -70,15 +70,15 @@ export const TIPOS: Record<TipoBloco, string> = {
   seis_pesada_doze_leve: "6 pesada/12 leve",
 };
 
-export function prescricao(p: Prescricao): string | null {
+export function textoPrescricao(p: Prescricao): string | null {
   if (p.series === null || p.repeticoes === null) return null;
   return `${p.series} × ${p.repeticoes === "falha" ? "até a falha" : p.repeticoes}`;
 }
 
-export function intervalo(seg: number): string {
+export function textoIntervalo(seg: number): string {
   return seg >= 120 && seg % 60 === 0 ? `${seg / 60} min` : `${seg} s`;
 }
 
-export function data(iso: string): string {
+export function formatarData(iso: string): string {
   return new Date(iso).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
 }

@@ -198,7 +198,7 @@ h2 {
 }
 
 .card .status,
-.alvo,
+.texto-prescricao,
 .intervalo {
   color: var(--muted);
   font-size: 0.875rem;

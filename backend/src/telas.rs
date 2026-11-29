@@ -277,7 +277,7 @@ pub async fn trocar_video(
     {
         Ok(r) if r.rows_affected() == 0 => StatusCode::NOT_FOUND,
         Ok(_) => StatusCode::NO_CONTENT,
-        Err(_) => StatusCode::SERVICE_UNAVAILABLE,
+        Err(e) => erro_do_banco(e),
     }
 }
 
