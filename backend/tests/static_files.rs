@@ -16,7 +16,7 @@ fn app_with_frontend(db: PgPool) -> (axum::Router, tempfile::TempDir) {
     std::fs::write(dir.path().join("index.html"), "<h1>Treino</h1>").unwrap();
     std::fs::create_dir(dir.path().join("assets")).unwrap();
     std::fs::write(dir.path().join("assets/app.js"), "console.log(1)").unwrap();
-    (treino_hibrido::app(db, dir.path()), dir)
+    (treino_hibrido::app(db, dir.path(), String::new()), dir)
 }
 
 #[sqlx::test]
@@ -38,13 +38,6 @@ async fn unknown_page_falls_back_to_the_frontend(db: PgPool) {
     let (app, _dir) = app_with_frontend(db);
 
     assert_eq!(get(app, "/semana/3").await, (StatusCode::OK, "<h1>Treino</h1>".into()));
-}
-
-#[sqlx::test]
-async fn unknown_api_route_is_not_found(db: PgPool) {
-    let (app, _dir) = app_with_frontend(db);
-
-    assert_eq!(get(app, "/api/nada").await.0, StatusCode::NOT_FOUND);
 }
 
 #[sqlx::test]

@@ -20,6 +20,7 @@ services:
     environment:
       DATABASE_URL: ${DATABASE_URL:-postgres://${POSTGRES_USER:-treino}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-treino}}
       RUST_LOG: ${RUST_LOG:-info}
+      SENHA_HASH: ${SENHA_HASH:-}
     ports:
       - "${APP_PORT:-8080}:8080"
     depends_on:

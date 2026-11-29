@@ -13,13 +13,15 @@ Vocabulário do domínio em [GLOSSARY.md](GLOSSARY.md). Decisões em [docs/adr](
 
 ```sh
 cp .env.example .env   # ajuste a senha do Postgres
-docker compose up --build
+docker compose build
+docker compose run --rm --no-deps -T app /app/treino-hibrido hash-senha   # cole o resultado em SENHA_HASH no .env
+docker compose up
 ```
 
-O app abre em http://localhost:8080 (porta configurável por `APP_PORT`). `GET /api/health` responde 200 quando o banco está conectado.
+O app abre em http://localhost:8080 (porta configurável por `APP_PORT`) e pede a senha. A sessão dura 90 dias; 5 senhas erradas seguidas bloqueiam o login por 15 minutos. `GET /api/health` (público) responde 200 quando o banco está conectado; as demais rotas `/api/*` respondem 401 sem sessão.
 
 ### Desenvolvimento
 
-- Backend: `cd backend && DATABASE_URL=postgres://... cargo run` (as migrations rodam na subida).
+- Backend: `cd backend && DATABASE_URL=postgres://... SENHA_HASH=... cargo run` (as migrations rodam na subida).
 - Testes do backend: `cargo test` com `DATABASE_URL` apontando para um Postgres; cada teste cria o próprio banco.
 - Frontend: `cd frontend && npm install && npm run dev` (proxy de `/api` para `localhost:8080`).

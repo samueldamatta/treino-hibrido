@@ -33,3 +33,41 @@ body {
 .status {
   color: var(--muted);
 }
+
+.login {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  max-width: 20rem;
+}
+
+.login input,
+.login button {
+  font: inherit;
+  font-size: 1rem;
+  padding: 0.75rem;
+  border-radius: 0.5rem;
+  border: 1px solid var(--muted);
+}
+
+.login input {
+  background: var(--bg);
+  color: var(--fg);
+}
+
+.login button {
+  border: none;
+  background: var(--fg);
+  color: var(--bg);
+  cursor: pointer;
+}
+
+.login button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.erro {
+  margin: 0;
+  color: #dc2626;
+}
