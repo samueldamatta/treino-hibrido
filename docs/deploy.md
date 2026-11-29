@@ -8,9 +8,16 @@ internet ─► Nginx Proxy Manager (:443) ─► treino-hibrido:8080 ─► db:
 
 A stack entra na rede Docker do Nginx Proxy Manager. O padrão é `proxy` (a da stack `proxy` do Educai); se a sua tiver outro nome, confira em **Networks** no Portainer e defina `REDE_PROXY`.
 
-## 1. Subdomínio DuckDNS
+## 1. Domínio
 
-Em [duckdns.org](https://www.duckdns.org), crie um subdomínio (ex.: `treino-hibrido.duckdns.org`) apontando para o IP da VPS.
+O app fica em `treinohibridoapp.com.br`, registrado na Hostinger. No hPanel, em **Domínios → treinohibridoapp.com.br → DNS / Nameservers**:
+
+| Tipo | Nome | Aponta para |
+| --- | --- | --- |
+| A | `@` | IP da VPS |
+| CNAME | `www` | `treinohibridoapp.com.br` |
+
+Apague qualquer outro registro A de `@`. Espere o DNS propagar (`ping treinohibridoapp.com.br` responde com o IP da VPS) antes do passo 5, senão o certificado falha.
 
 ## 2. Imagem pública no GHCR
 
@@ -34,6 +41,8 @@ Em **Environment variables**:
 | `IMAGE_TAG` | opcional, padrão `latest` |
 | `RUST_LOG` | opcional, padrão `info` |
 
+Não use *Load variables from .env file* com o `.env.example` da raiz: ele é do ambiente local e tem outros nomes.
+
 **Deploy.**
 
 Não use **Polling**: ele pode ver o commit novo antes de a imagem ficar pronta e subir a versão anterior.
@@ -48,11 +57,11 @@ Em **Hosts → Proxy Hosts → Add Proxy Host**:
 
 | Domain | Scheme | Forward Hostname | Port |
 | --- | --- | --- | --- |
-| `treino-hibrido.duckdns.org` | http | `treino-hibrido` | 8080 |
+| `treinohibridoapp.com.br`, `www.treinohibridoapp.com.br` | http | `treino-hibrido` | 8080 |
 
 Marque *Block Common Exploits*. Na aba **SSL**, escolha *Request a new SSL Certificate* e marque *Force SSL* e *HTTP/2*.
 
-Confira em `https://treino-hibrido.duckdns.org/api/health` (deve responder 200).
+Confira em `https://treinohibridoapp.com.br/api/health` (deve responder 200).
 
 ## Voltar uma versão
 
