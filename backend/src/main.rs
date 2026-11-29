@@ -79,12 +79,8 @@ async fn importar(arquivo: &str) -> ExitCode {
     };
 
     match treino_hibrido::programa::importar(&conectar().await, &json).await {
-        Ok(r) => {
-            println!(
-                "Programa importado e ativo: {} semanas, {} treinos, {} blocos, {} prescrições; \
-                 {} exercícios novos, {} reaproveitados do catálogo.",
-                r.semanas, r.treinos, r.blocos, r.prescricoes, r.exercicios_novos, r.exercicios_reaproveitados
-            );
+        Ok(resumo) => {
+            println!("Programa importado e ativo: {resumo}.");
             ExitCode::SUCCESS
         }
         Err(e) => {
