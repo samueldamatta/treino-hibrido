@@ -8,7 +8,7 @@ static SCHEMA: LazyLock<jsonschema::Validator> = LazyLock::new(|| {
     jsonschema::validator_for(&schema).expect("schema.json inválido")
 });
 
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, Default, PartialEq, Eq)]
 pub struct Resumo {
     pub exercicios_novos: u32,
     pub exercicios_reaproveitados: u32,
@@ -16,6 +16,18 @@ pub struct Resumo {
     pub treinos: u32,
     pub blocos: u32,
     pub prescricoes: u32,
+}
+
+impl std::fmt::Display for Resumo {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            f,
+            "{} semanas, {} treinos, {} blocos, {} prescrições; \
+             {} exercícios novos, {} reaproveitados do catálogo",
+            self.semanas, self.treinos, self.blocos, self.prescricoes,
+            self.exercicios_novos, self.exercicios_reaproveitados
+        )
+    }
 }
 
 #[derive(Debug)]
@@ -105,14 +117,7 @@ pub async fn importar(db: &PgPool, json: &str) -> Result<Resumo, Erro> {
     conferir_conteudo(&arquivo).map_err(Erro::Conteudo)?;
 
     let mut tx = db.begin().await?;
-    let mut resumo = Resumo {
-        exercicios_novos: 0,
-        exercicios_reaproveitados: 0,
-        semanas: 0,
-        treinos: 0,
-        blocos: 0,
-        prescricoes: 0,
-    };
+    let mut resumo = Resumo::default();
 
     for e in &arquivo.exercicios {
         if gravar_exercicio(&mut tx, e).await? {
@@ -204,8 +209,8 @@ fn conferir_conteudo(arquivo: &Arquivo) -> Result<(), String> {
             if !letras.insert(treino.letra.as_str()) {
                 return Err(format!("Treino {} aparece duas vezes na Semana {}", treino.letra, semana.numero));
             }
-            let prescricoes = treino.blocos.iter().flat_map(|b| &b.prescricoes);
-            if let Some(p) = prescricoes.into_iter().find(|p| !catalogo.contains(p.exercicio.as_str())) {
+            let mut prescricoes = treino.blocos.iter().flat_map(|b| &b.prescricoes);
+            if let Some(p) = prescricoes.find(|p| !catalogo.contains(p.exercicio.as_str())) {
                 return Err(format!(
                     "Treino {} da Semana {} prescreve o Exercício {}, que não está no catálogo",
                     treino.letra, semana.numero, p.exercicio
@@ -216,21 +221,27 @@ fn conferir_conteudo(arquivo: &Arquivo) -> Result<(), String> {
     Ok(())
 }
 
-// true quando o Exercício é novo no catálogo; se já existe, atualiza nome, vídeo e com_carga.
+// true quando o Exercício é novo no catálogo; se já existe, atualiza nome e vídeo.
+// com_carga não muda: mudaria o sentido das Séries já registradas.
 async fn gravar_exercicio(tx: &mut Transaction<'_, Postgres>, e: &Exercicio) -> Result<bool, Erro> {
     let novo = sqlx::query_scalar(
         "INSERT INTO exercicios (id, nome, video, com_carga) VALUES ($1, $2, $3, $4) \
-         ON CONFLICT (id) DO UPDATE SET nome = EXCLUDED.nome, video = EXCLUDED.video, \
-         com_carga = EXCLUDED.com_carga \
+         ON CONFLICT (id) DO UPDATE SET nome = EXCLUDED.nome, video = EXCLUDED.video \
+         WHERE exercicios.com_carga = EXCLUDED.com_carga \
          RETURNING xmax = 0",
     )
     .bind(&e.id)
     .bind(&e.nome)
     .bind(&e.video)
     .bind(e.com_carga)
-    .fetch_one(&mut **tx)
+    .fetch_optional(&mut **tx)
     .await?;
-    Ok(novo)
+    novo.ok_or_else(|| {
+        Erro::Conteudo(format!(
+            "Exercício {} já está no catálogo com com_carga = {}; o arquivo não pode mudar isso",
+            e.id, !e.com_carga
+        ))
+    })
 }
 
 /// Id do Programa ativo, se algum já foi importado.

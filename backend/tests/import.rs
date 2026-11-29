@@ -110,3 +110,13 @@ async fn a_workout_letter_repeated_in_a_week_is_refused(db: PgPool) {
 
     assert!(erro_de_conteudo(&db, &json).await.contains("Treino A"));
 }
+
+#[sqlx::test]
+async fn reimporting_cannot_change_whether_an_exercise_takes_load(db: PgPool) {
+    programa::importar(&db, FICTICIO).await.unwrap();
+    let antes = programa::ativo(&db).await.unwrap();
+    let json = ficticio_alterado(|v| v["exercicios"][2]["com_carga"] = json!(false));
+
+    assert!(erro_de_conteudo(&db, &json).await.contains("supino-ficticio"));
+    assert_eq!(programa::ativo(&db).await.unwrap(), antes);
+}
