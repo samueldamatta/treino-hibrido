@@ -1,0 +1,98 @@
+{
+  "versao": 1,
+  "exercicios": [
+    { "id": "mobilidade-superiores", "nome": "Mobilidade de superiores", "video": "https://www.youtube.com/watch?v=aaaaaaaaaaa", "carga": false },
+    { "id": "polichinelo", "nome": "Polichinelo", "video": "https://www.youtube.com/watch?v=bbbbbbbbbbb", "carga": false },
+    { "id": "supino-ficticio", "nome": "Supino fictício", "video": "https://www.youtube.com/watch?v=ccccccccccc", "carga": true },
+    { "id": "remada-ficticia", "nome": "Remada fictícia", "video": "https://www.youtube.com/watch?v=ddddddddddd", "carga": true },
+    { "id": "flexao-ficticia", "nome": "Flexão fictícia", "video": null, "carga": false },
+    { "id": "cadeira-ficticia", "nome": "Cadeira fictícia", "video": "https://www.youtube.com/watch?v=eeeeeeeeeee", "carga": true }
+  ],
+  "semanas": [
+    {
+      "numero": 1,
+      "etapa": "base",
+      "treinos": [
+        {
+          "letra": "A",
+          "grupo": "Peito fictício",
+          "blocos": [
+            {
+              "tipo": "aquecimento",
+              "intervalo_seg": 60,
+              "exercicios": [{ "exercicio": "mobilidade-superiores", "series": null, "repeticoes": null }]
+            },
+            {
+              "tipo": "bi_set",
+              "intervalo_seg": 90,
+              "exercicios": [
+                { "exercicio": "supino-ficticio", "series": 3, "repeticoes": "15" },
+                { "exercicio": "flexao-ficticia", "series": 3, "repeticoes": "falha" }
+              ]
+            },
+            {
+              "tipo": "drop_set",
+              "intervalo_seg": 120,
+              "exercicios": [{ "exercicio": "cadeira-ficticia", "series": 3, "repeticoes": "10" }]
+            }
+          ]
+        },
+        {
+          "letra": "B",
+          "grupo": "Pernas fictícias",
+          "blocos": [
+            {
+              "tipo": "aquecimento",
+              "intervalo_seg": 45,
+              "exercicios": [
+                { "exercicio": "mobilidade-superiores", "series": null, "repeticoes": null },
+                { "exercicio": "polichinelo", "series": 3, "repeticoes": "15" }
+              ]
+            },
+            {
+              "tipo": "meta_de_repeticao",
+              "intervalo_seg": 60,
+              "exercicios": [{ "exercicio": "cadeira-ficticia", "series": 3, "repeticoes": "12" }]
+            }
+          ]
+        },
+        {
+          "letra": "C",
+          "grupo": "Costas fictícias",
+          "blocos": [
+            {
+              "tipo": "seis_pesada_doze_leve",
+              "intervalo_seg": 120,
+              "exercicios": [{ "exercicio": "remada-ficticia", "series": 3, "repeticoes": "6/12" }]
+            },
+            {
+              "tipo": "super_set",
+              "intervalo_seg": 180,
+              "exercicios": [
+                { "exercicio": "remada-ficticia", "series": 3, "repeticoes": "10" },
+                { "exercicio": "supino-ficticio", "series": 3, "repeticoes": "12" }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "numero": 5,
+      "etapa": "consolidacao",
+      "treinos": [
+        {
+          "letra": "A",
+          "grupo": "Peito fictício",
+          "blocos": [
+            {
+              "tipo": "meta_de_repeticao",
+              "intervalo_seg": 90,
+              "exercicios": [{ "exercicio": "supino-ficticio", "series": 3, "repeticoes": "12" }]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
