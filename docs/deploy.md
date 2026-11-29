@@ -37,9 +37,18 @@ Em **Environment variables**:
 | Variável | Exemplo |
 | --- | --- |
 | `SENHA_POSTGRES` | senha forte, sem `@`, `:` ou `/` (entra numa URL do Postgres) |
+| `SENHA_HASH` | hash da senha de login, gerado como abaixo |
 | `REDE_PROXY` | opcional, padrão `proxy`: rede do Nginx Proxy Manager |
 | `IMAGE_TAG` | opcional, padrão `latest` |
 | `RUST_LOG` | opcional, padrão `info` |
+
+Para gerar o `SENHA_HASH`, rode na VPS (ou em qualquer máquina com Docker), digite a senha e copie a linha impressa:
+
+```sh
+docker run --rm -i ghcr.io/samueldamatta/treino-hibrido /app/treino-hibrido hash-senha
+```
+
+Para trocar a senha, gere outro hash, atualize a variável e clique em **Update the stack**. As sessões abertas continuam valendo até expirar (90 dias).
 
 Não use *Load variables from .env file* com o `.env.example` da raiz: ele é do ambiente local e tem outros nomes.
 
@@ -61,7 +70,7 @@ Em **Hosts → Proxy Hosts → Add Proxy Host**:
 
 Marque *Block Common Exploits*. Na aba **SSL**, escolha *Request a new SSL Certificate* e marque *Force SSL* e *HTTP/2*.
 
-Confira em `https://treinohibridoapp.com.br/api/health` (deve responder 200).
+Confira em `https://treinohibridoapp.com.br/api/health` (deve responder 200). O cookie de sessão é `Secure`, então o login só funciona por HTTPS (ou em `localhost`).
 
 ## Voltar uma versão
 

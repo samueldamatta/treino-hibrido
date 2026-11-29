@@ -24,6 +24,7 @@ services:
     environment:
       DATABASE_URL: postgres://treino:${SENHA_POSTGRES}@db:5432/treino
       RUST_LOG: ${RUST_LOG:-info}
+      SENHA_HASH: ${SENHA_HASH:?}
     depends_on:
       db:
         condition: service_healthy
