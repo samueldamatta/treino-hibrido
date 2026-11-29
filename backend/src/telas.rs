@@ -1,0 +1,302 @@
+use axum::{
+    extract::{Path, State},
+    http::StatusCode,
+    Json,
+};
+use serde::Serialize;
+use sqlx::PgPool;
+
+// Datas saem em ISO 8601 UTC; o navegador formata no fuso de quem treina.
+const ISO: &str = r#"'YYYY-MM-DD"T"HH24:MI:SS"Z"'"#;
+
+#[derive(Serialize)]
+pub struct Programa {
+    semanas: Vec<Semana>,
+}
+
+#[derive(Serialize)]
+struct Semana {
+    numero: i16,
+    etapa: String,
+    concluida: bool,
+    treinos: Vec<ResumoTreino>,
+}
+
+#[derive(Serialize)]
+struct ResumoTreino {
+    id: i64,
+    letra: String,
+    grupo: String,
+    concluido_em: Option<String>,
+}
+
+#[derive(sqlx::FromRow)]
+struct LinhaTreino {
+    numero: i16,
+    etapa: String,
+    id: i64,
+    letra: String,
+    grupo: String,
+    concluido_em: Option<String>,
+}
+
+fn erro_do_banco(_: sqlx::Error) -> StatusCode {
+    StatusCode::SERVICE_UNAVAILABLE
+}
+
+pub async fn programa(State(db): State<PgPool>) -> Result<Json<Programa>, StatusCode> {
+    let linhas: Vec<LinhaTreino> = sqlx::query_as(&format!(
+        "SELECT s.numero, s.etapa, t.id, t.letra, t.grupo, \
+                to_char(tc.concluido_em AT TIME ZONE 'UTC', {ISO}) AS concluido_em \
+         FROM programas p \
+         JOIN semanas s ON s.programa_id = p.id \
+         JOIN treinos t ON t.semana_id = s.id \
+         LEFT JOIN treinos_concluidos tc ON tc.treino_id = t.id \
+         WHERE p.ativo \
+         ORDER BY s.numero, t.letra"
+    ))
+    .fetch_all(&db)
+    .await
+    .map_err(erro_do_banco)?;
+    if linhas.is_empty() {
+        return Err(StatusCode::NOT_FOUND);
+    }
+
+    let mut semanas: Vec<Semana> = Vec::new();
+    for l in linhas {
+        if semanas.last().is_none_or(|s| s.numero != l.numero) {
+            semanas.push(Semana { numero: l.numero, etapa: l.etapa, concluida: true, treinos: vec![] });
+        }
+        let semana = semanas.last_mut().unwrap();
+        semana.concluida &= l.concluido_em.is_some();
+        semana.treinos.push(ResumoTreino {
+            id: l.id,
+            letra: l.letra,
+            grupo: l.grupo,
+            concluido_em: l.concluido_em,
+        });
+    }
+    Ok(Json(Programa { semanas }))
+}
+
+// O que se marca como feito: a linha do plano e a tabela onde a marcação fica.
+struct Marcacao {
+    plano: &'static str,
+    feitos: &'static str,
+    coluna: &'static str,
+}
+
+const TREINO: Marcacao = Marcacao { plano: "treinos", feitos: "treinos_concluidos", coluna: "treino_id" };
+
+// Marcar de novo não mexe na data já registrada.
+async fn marcar(db: &PgPool, m: &Marcacao, id: i64, feito: bool) -> Result<StatusCode, StatusCode> {
+    let existe: bool = sqlx::query_scalar(&format!("SELECT EXISTS (SELECT 1 FROM {} WHERE id = $1)", m.plano))
+        .bind(id)
+        .fetch_one(db)
+        .await
+        .map_err(erro_do_banco)?;
+    if !existe {
+        return Err(StatusCode::NOT_FOUND);
+    }
+    let sql = if feito {
+        format!("INSERT INTO {} ({}) VALUES ($1) ON CONFLICT DO NOTHING", m.feitos, m.coluna)
+    } else {
+        format!("DELETE FROM {} WHERE {} = $1", m.feitos, m.coluna)
+    };
+    sqlx::query(&sql).bind(id).execute(db).await.map_err(erro_do_banco)?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+pub async fn concluir_treino(State(db): State<PgPool>, Path(id): Path<i64>) -> Result<StatusCode, StatusCode> {
+    marcar(&db, &TREINO, id, true).await
+}
+
+pub async fn reabrir_treino(State(db): State<PgPool>, Path(id): Path<i64>) -> Result<StatusCode, StatusCode> {
+    marcar(&db, &TREINO, id, false).await
+}
+
+const PRESCRICAO: Marcacao =
+    Marcacao { plano: "prescricoes", feitos: "exercicios_concluidos", coluna: "prescricao_id" };
+
+pub async fn concluir_exercicio(State(db): State<PgPool>, Path(id): Path<i64>) -> Result<StatusCode, StatusCode> {
+    marcar(&db, &PRESCRICAO, id, true).await
+}
+
+pub async fn reabrir_exercicio(State(db): State<PgPool>, Path(id): Path<i64>) -> Result<StatusCode, StatusCode> {
+    marcar(&db, &PRESCRICAO, id, false).await
+}
+
+#[derive(Serialize)]
+pub struct Treino {
+    id: i64,
+    semana: i16,
+    letra: String,
+    grupo: String,
+    concluido_em: Option<String>,
+    blocos: Vec<Bloco>,
+}
+
+#[derive(Serialize)]
+struct Bloco {
+    tipo: String,
+    intervalo_seg: i32,
+    prescricoes: Vec<Prescricao>,
+}
+
+#[derive(Serialize)]
+struct Prescricao {
+    id: i64,
+    series: Option<i16>,
+    repeticoes: Option<String>,
+    estado: Estado,
+    exercicio: Exercicio,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "lowercase")]
+enum Estado {
+    Pendente,
+    Concluido,
+    // Treino concluído com o Exercício sem check.
+    Pulado,
+}
+
+#[derive(Serialize)]
+struct Exercicio {
+    id: String,
+    nome: String,
+    video: Option<String>,
+}
+
+#[derive(sqlx::FromRow)]
+struct LinhaCabecalho {
+    semana: i16,
+    letra: String,
+    grupo: String,
+    concluido_em: Option<String>,
+}
+
+#[derive(sqlx::FromRow)]
+struct LinhaPrescricao {
+    bloco_id: i64,
+    tipo: String,
+    intervalo_seg: i32,
+    id: i64,
+    series: Option<i16>,
+    repeticoes: Option<String>,
+    concluido: bool,
+    exercicio_id: String,
+    nome: String,
+    video: Option<String>,
+}
+
+pub async fn treino(State(db): State<PgPool>, Path(id): Path<i64>) -> Result<Json<Treino>, StatusCode> {
+    let cabecalho: LinhaCabecalho = sqlx::query_as(&format!(
+        "SELECT s.numero AS semana, t.letra, t.grupo, \
+                to_char(tc.concluido_em AT TIME ZONE 'UTC', {ISO}) AS concluido_em \
+         FROM treinos t \
+         JOIN semanas s ON s.id = t.semana_id \
+         LEFT JOIN treinos_concluidos tc ON tc.treino_id = t.id \
+         WHERE t.id = $1"
+    ))
+    .bind(id)
+    .fetch_optional(&db)
+    .await
+    .map_err(erro_do_banco)?
+    .ok_or(StatusCode::NOT_FOUND)?;
+
+    let linhas: Vec<LinhaPrescricao> = sqlx::query_as(
+        "SELECT b.id AS bloco_id, b.tipo, b.intervalo_seg, p.id, p.series, p.repeticoes, \
+                ec.prescricao_id IS NOT NULL AS concluido, \
+                e.id AS exercicio_id, e.nome, e.video \
+         FROM blocos b \
+         JOIN prescricoes p ON p.bloco_id = b.id \
+         JOIN exercicios e ON e.id = p.exercicio_id \
+         LEFT JOIN exercicios_concluidos ec ON ec.prescricao_id = p.id \
+         WHERE b.treino_id = $1 \
+         ORDER BY b.ordem, p.ordem",
+    )
+    .bind(id)
+    .fetch_all(&db)
+    .await
+    .map_err(erro_do_banco)?;
+
+    let treino_concluido = cabecalho.concluido_em.is_some();
+    let mut blocos: Vec<(i64, Bloco)> = Vec::new();
+    for l in linhas {
+        if blocos.last().is_none_or(|(id, _)| *id != l.bloco_id) {
+            let bloco = Bloco { tipo: l.tipo, intervalo_seg: l.intervalo_seg, prescricoes: vec![] };
+            blocos.push((l.bloco_id, bloco));
+        }
+        let estado = match (l.concluido, treino_concluido) {
+            (true, _) => Estado::Concluido,
+            (false, true) => Estado::Pulado,
+            (false, false) => Estado::Pendente,
+        };
+        blocos.last_mut().unwrap().1.prescricoes.push(Prescricao {
+            id: l.id,
+            series: l.series,
+            repeticoes: l.repeticoes,
+            estado,
+            exercicio: Exercicio { id: l.exercicio_id, nome: l.nome, video: l.video },
+        });
+    }
+
+    Ok(Json(Treino {
+        id,
+        semana: cabecalho.semana,
+        letra: cabecalho.letra,
+        grupo: cabecalho.grupo,
+        concluido_em: cabecalho.concluido_em,
+        blocos: blocos.into_iter().map(|(_, b)| b).collect(),
+    }))
+}
+
+#[derive(serde::Deserialize)]
+pub struct NovoVideo {
+    video: Option<String>,
+}
+
+pub async fn trocar_video(
+    State(db): State<PgPool>,
+    Path(id): Path<String>,
+    Json(corpo): Json<NovoVideo>,
+) -> StatusCode {
+    let video = match corpo.video.as_deref().map(str::trim).filter(|v| !v.is_empty()) {
+        None => None,
+        Some(link) => match video_do_youtube(link) {
+            Some(v) => Some(v),
+            None => return StatusCode::UNPROCESSABLE_ENTITY,
+        },
+    };
+    match sqlx::query("UPDATE exercicios SET video = $2, video_editado = true WHERE id = $1")
+        .bind(&id)
+        .bind(video)
+        .execute(&db)
+        .await
+    {
+        Ok(r) if r.rows_affected() == 0 => StatusCode::NOT_FOUND,
+        Ok(_) => StatusCode::NO_CONTENT,
+        Err(e) => erro_do_banco(e),
+    }
+}
+
+// Aceita links de compartilhar do celular e grava no formato do import (watch?v=).
+fn video_do_youtube(link: &str) -> Option<String> {
+    let resto = link.strip_prefix("https://").or_else(|| link.strip_prefix("http://"))?;
+    let (host, caminho) = resto.split_once('/')?;
+    let id = match host {
+        "youtu.be" => caminho.split(['?', '#']).next(),
+        "youtube.com" | "www.youtube.com" | "m.youtube.com" => {
+            if let Some(shorts) = caminho.strip_prefix("shorts/") {
+                shorts.split(['?', '#', '/']).next()
+            } else {
+                let query = caminho.strip_prefix("watch?")?;
+                query.split(['&', '#']).find_map(|par| par.strip_prefix("v="))
+            }
+        }
+        _ => None,
+    }?;
+    let valido = id.len() == 11 && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-');
+    valido.then(|| format!("https://www.youtube.com/watch?v={id}"))
+}
