@@ -1,0 +1,7 @@
+{
+  "versao": 1,
+  "exercicios": [{ "id": "supino-ficticio", "nome": "Supino fictício", "video": null, "com_carga": true }],
+  "semanas": [{ "numero": 1, "etapa": "ciclo", "treinos": [{ "letra": "A", "grupo": "Fictício", "blocos": [
+    { "tipo": "meta_de_repeticao", "intervalo_seg": 60, "prescricoes": [{ "exercicio": "supino-ficticio", "series": 3, "repeticoes": "15" }] }
+  ] }] }]
+}

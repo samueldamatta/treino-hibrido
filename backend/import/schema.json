@@ -1,0 +1,117 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Import do Programa",
+  "description": "Formato do arquivo importado pela CLI. O conteúdo real do Programa fica fora do git (docs/adr/0001).",
+  "type": "object",
+  "required": ["versao", "exercicios", "semanas"],
+  "additionalProperties": false,
+  "properties": {
+    "versao": { "const": 1 },
+    "exercicios": {
+      "description": "Catálogo de Exercícios; as Prescrições referenciam pelo id.",
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/exercicio" }
+    },
+    "semanas": { "type": "array", "minItems": 1, "maxItems": 12, "items": {"$ref": "#/$defs/semana"} }
+  },
+  "$defs": {
+    "exercicio": {
+      "type": "object",
+      "required": ["id", "nome", "video", "com_carga"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "description": "Chave estável do Exercício: o mesmo id em outro Programa é o mesmo Exercício.",
+          "type": "string",
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+        },
+        "nome": { "type": "string", "minLength": 1 },
+        "video": {
+          "oneOf": [
+            { "type": "null" },
+            { "type": "string", "pattern": "^https://www\\.youtube\\.com/watch\\?v=[A-Za-z0-9_-]{11}$" }
+          ]
+        },
+        "com_carga": {
+          "description": "false para peso do corpo: a Série registra só repetições.",
+          "type": "boolean"
+        }
+      }
+    },
+    "semana": {
+      "type": "object",
+      "required": ["numero", "etapa", "treinos"],
+      "additionalProperties": false,
+      "properties": {
+        "numero": { "type": "integer", "minimum": 1, "maximum": 12 },
+        "etapa": { "enum": ["base", "consolidacao", "alvo"] },
+        "treinos": { "type": "array", "minItems": 1, "maxItems": 3, "items": {"$ref": "#/$defs/treino"} }
+      },
+      "allOf": [
+        { "if": {"properties": {"numero": {"maximum": 4}}}, "then": {"properties": {"etapa": {"const": "base"}}} },
+        {
+          "if": { "properties": {"numero": {"minimum": 5, "maximum": 8}} },
+          "then": { "properties": {"etapa": {"const": "consolidacao"}} }
+        },
+        { "if": {"properties": {"numero": {"minimum": 9}}}, "then": {"properties": {"etapa": {"const": "alvo"}}} }
+      ]
+    },
+    "treino": {
+      "type": "object",
+      "required": ["letra", "grupo", "blocos"],
+      "additionalProperties": false,
+      "properties": {
+        "letra": { "enum": ["A", "B", "C"] },
+        "grupo": { "type": "string", "minLength": 1 },
+        "blocos": { "type": "array", "minItems": 1, "items": {"$ref": "#/$defs/bloco"} }
+      }
+    },
+    "bloco": {
+      "type": "object",
+      "required": ["tipo", "intervalo_seg", "prescricoes"],
+      "additionalProperties": false,
+      "properties": {
+        "tipo": {
+          "enum": ["aquecimento", "meta_de_repeticao", "bi_set", "super_set", "drop_set", "seis_pesada_doze_leve"]
+        },
+        "intervalo_seg": { "type": "integer", "minimum": 0 },
+        "prescricoes": { "type": "array", "minItems": 1, "maxItems": 2, "items": {"$ref": "#/$defs/prescricao"} }
+      },
+      "allOf": [
+        {
+          "if": { "properties": {"tipo": {"enum": ["bi_set", "super_set"]}} },
+          "then": { "properties": {"prescricoes": {"minItems": 2}} }
+        },
+        {
+          "if": { "properties": {"tipo": {"enum": ["meta_de_repeticao", "drop_set", "seis_pesada_doze_leve"]}} },
+          "then": { "properties": {"prescricoes": {"maxItems": 1}} }
+        },
+        {
+          "if": { "properties": {"tipo": {"not": {"const": "aquecimento"}}} },
+          "then": {
+            "properties": {
+              "prescricoes": {
+                "items": { "properties": {"series": {"type": "integer"}, "repeticoes": {"type": "string"}} }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "prescricao": {
+      "type": "object",
+      "required": ["exercicio", "series", "repeticoes"],
+      "additionalProperties": false,
+      "properties": {
+        "exercicio": { "type": "string" },
+        "series": { "type": ["integer", "null"], "minimum": 1 },
+        "repeticoes": {
+          "description": "Repetições-alvo: \"15\", \"6/12\" (parte pesada/leve) ou \"falha\"; null só no Aquecimento.",
+          "type": ["string", "null"],
+          "pattern": "^([1-9][0-9]*(/[1-9][0-9]*)?|falha)$"
+        }
+      }
+    }
+  }
+}

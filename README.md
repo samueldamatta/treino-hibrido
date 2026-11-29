@@ -24,4 +24,5 @@ O app abre em http://localhost:8080 (porta configurável por `APP_PORT`) e pede 
 
 - Backend: `cd backend && DATABASE_URL=postgres://... SENHA_HASH=... cargo run` (as migrations rodam na subida).
 - Testes do backend: `cargo test` com `DATABASE_URL` apontando para um Postgres; cada teste cria o próprio banco.
+- Import do Programa: o formato está em [backend/import/schema.json](backend/import/schema.json) e um Programa fictício em `backend/tests/import/`. `backend/tests/import/validar.sh` confere o schema (precisa de `uvx`); um arquivo real se valida com `uvx check-jsonschema@0.40.0 --schemafile backend/import/schema.json seed/programa.json`. O Programa real fica em `seed/`, fora do git (ver [ADR 0001](docs/adr/0001-programa-fora-do-repositorio.md)).
 - Frontend: `cd frontend && npm install && npm run dev` (proxy de `/api` para `localhost:8080`).

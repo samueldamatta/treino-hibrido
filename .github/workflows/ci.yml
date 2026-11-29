@@ -34,6 +34,12 @@ jobs:
           workspaces: backend
       - run: cargo test --locked
 
+  import-schema:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: backend/tests/import/validar.sh "pipx run check-jsonschema==0.40.0"
+
   frontend:
     runs-on: ubuntu-latest
     defaults:
@@ -51,7 +57,7 @@ jobs:
 
   image:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [backend, frontend]
+    needs: [backend, frontend, import-schema]
     runs-on: ubuntu-latest
     permissions:
       contents: read
