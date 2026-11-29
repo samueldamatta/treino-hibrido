@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import Login from "./Login";
+import Navegacao from "./Navegacao";
 
-type Health = "verificando" | "ok" | "fora do ar";
 type Sessao = "verificando" | "ativa" | "ausente" | "erro";
 
 export default function App() {
@@ -21,9 +21,11 @@ export default function App() {
 
   return (
     <main className="app">
-      <h1>Treino Híbrido</h1>
+      <h1>
+        <a href="#/">Treino Híbrido</a>
+      </h1>
       {sessao === "ausente" && <Login onLogin={() => setSessao("ativa")} />}
-      {sessao === "ativa" && <Status />}
+      {sessao === "ativa" && <Navegacao />}
       {sessao === "erro" && (
         <p className="erro" role="alert">
           Servidor fora do ar. <button onClick={verificar}>Tentar de novo</button>
@@ -31,16 +33,4 @@ export default function App() {
       )}
     </main>
   );
-}
-
-function Status() {
-  const [health, setHealth] = useState<Health>("verificando");
-
-  useEffect(() => {
-    fetch("/api/health")
-      .then((res) => setHealth(res.ok ? "ok" : "fora do ar"))
-      .catch(() => setHealth("fora do ar"));
-  }, []);
-
-  return <p className="status">Servidor: {health}</p>;
 }
