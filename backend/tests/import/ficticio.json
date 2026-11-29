@@ -1,12 +1,12 @@
 {
   "versao": 1,
   "exercicios": [
-    { "id": "mobilidade-superiores", "nome": "Mobilidade de superiores", "video": "https://www.youtube.com/watch?v=aaaaaaaaaaa", "carga": false },
-    { "id": "polichinelo", "nome": "Polichinelo", "video": "https://www.youtube.com/watch?v=bbbbbbbbbbb", "carga": false },
-    { "id": "supino-ficticio", "nome": "Supino fictício", "video": "https://www.youtube.com/watch?v=ccccccccccc", "carga": true },
-    { "id": "remada-ficticia", "nome": "Remada fictícia", "video": "https://www.youtube.com/watch?v=ddddddddddd", "carga": true },
-    { "id": "flexao-ficticia", "nome": "Flexão fictícia", "video": null, "carga": false },
-    { "id": "cadeira-ficticia", "nome": "Cadeira fictícia", "video": "https://www.youtube.com/watch?v=eeeeeeeeeee", "carga": true }
+    { "id": "aquecimento-ficticio", "nome": "Aquecimento fictício", "video": "https://www.youtube.com/watch?v=aaaaaaaaaaa", "com_carga": false },
+    { "id": "polichinelo-ficticio", "nome": "Polichinelo fictício", "video": "https://www.youtube.com/watch?v=bbbbbbbbbbb", "com_carga": false },
+    { "id": "supino-ficticio", "nome": "Supino fictício", "video": "https://www.youtube.com/watch?v=ccccccccccc", "com_carga": true },
+    { "id": "remada-ficticia", "nome": "Remada fictícia", "video": "https://www.youtube.com/watch?v=ddddddddddd", "com_carga": true },
+    { "id": "flexao-ficticia", "nome": "Flexão fictícia", "video": null, "com_carga": false },
+    { "id": "cadeira-ficticia", "nome": "Cadeira fictícia", "video": "https://www.youtube.com/watch?v=eeeeeeeeeee", "com_carga": true }
   ],
   "semanas": [
     {
@@ -20,12 +20,12 @@
             {
               "tipo": "aquecimento",
               "intervalo_seg": 60,
-              "exercicios": [{ "exercicio": "mobilidade-superiores", "series": null, "repeticoes": null }]
+              "prescricoes": [{ "exercicio": "aquecimento-ficticio", "series": null, "repeticoes": null }]
             },
             {
               "tipo": "bi_set",
               "intervalo_seg": 90,
-              "exercicios": [
+              "prescricoes": [
                 { "exercicio": "supino-ficticio", "series": 3, "repeticoes": "15" },
                 { "exercicio": "flexao-ficticia", "series": 3, "repeticoes": "falha" }
               ]
@@ -33,7 +33,7 @@
             {
               "tipo": "drop_set",
               "intervalo_seg": 120,
-              "exercicios": [{ "exercicio": "cadeira-ficticia", "series": 3, "repeticoes": "10" }]
+              "prescricoes": [{ "exercicio": "cadeira-ficticia", "series": 3, "repeticoes": "10" }]
             }
           ]
         },
@@ -44,15 +44,15 @@
             {
               "tipo": "aquecimento",
               "intervalo_seg": 45,
-              "exercicios": [
-                { "exercicio": "mobilidade-superiores", "series": null, "repeticoes": null },
-                { "exercicio": "polichinelo", "series": 3, "repeticoes": "15" }
+              "prescricoes": [
+                { "exercicio": "aquecimento-ficticio", "series": null, "repeticoes": null },
+                { "exercicio": "polichinelo-ficticio", "series": 3, "repeticoes": "15" }
               ]
             },
             {
               "tipo": "meta_de_repeticao",
               "intervalo_seg": 60,
-              "exercicios": [{ "exercicio": "cadeira-ficticia", "series": 3, "repeticoes": "12" }]
+              "prescricoes": [{ "exercicio": "cadeira-ficticia", "series": 3, "repeticoes": "12" }]
             }
           ]
         },
@@ -63,12 +63,12 @@
             {
               "tipo": "seis_pesada_doze_leve",
               "intervalo_seg": 120,
-              "exercicios": [{ "exercicio": "remada-ficticia", "series": 3, "repeticoes": "6/12" }]
+              "prescricoes": [{ "exercicio": "remada-ficticia", "series": 3, "repeticoes": "6/12" }]
             },
             {
               "tipo": "super_set",
               "intervalo_seg": 180,
-              "exercicios": [
+              "prescricoes": [
                 { "exercicio": "remada-ficticia", "series": 3, "repeticoes": "10" },
                 { "exercicio": "supino-ficticio", "series": 3, "repeticoes": "12" }
               ]
@@ -88,7 +88,7 @@
             {
               "tipo": "meta_de_repeticao",
               "intervalo_seg": 90,
-              "exercicios": [{ "exercicio": "supino-ficticio", "series": 3, "repeticoes": "12" }]
+              "prescricoes": [{ "exercicio": "supino-ficticio", "series": 3, "repeticoes": "12" }]
             }
           ]
         }
