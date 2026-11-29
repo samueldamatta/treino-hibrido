@@ -18,6 +18,14 @@ docker compose run --rm --no-deps -T app /app/treino-hibrido hash-senha   # cole
 docker compose up
 ```
 
+Para carregar o Programa (o arquivo fica fora do git, em `seed/`), com a stack no ar:
+
+```sh
+docker compose exec -T app /app/treino-hibrido import - < seed/programa.json
+```
+
+O `-` lê o arquivo da entrada padrão; dentro do container também dá para passar um caminho (`import /caminho/programa.json`). O import confere o arquivo contra o schema antes de gravar, e o Programa importado vira o único ativo. Exercícios cujo `id` já está no catálogo são reaproveitados, com nome e vídeo atualizados (mudar `com_carga` de um Exercício existente é recusado), e o histórico deles atravessa Programas. Os Programas anteriores continuam no banco, só deixam de ser o ativo.
+
 O app abre em http://localhost:8080 (porta configurável por `APP_PORT`) e pede a senha. A sessão dura 90 dias; 5 senhas erradas seguidas bloqueiam o login por 15 minutos. `GET /api/health` (público) responde 200 quando o banco está conectado; as demais rotas `/api/*` respondem 401 sem sessão.
 
 ### Desenvolvimento

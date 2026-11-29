@@ -1,36 +1,37 @@
-use std::{env, io, path::PathBuf, time::Duration};
+use std::{env, fs, io, io::Read, path::PathBuf, process::ExitCode, time::Duration};
 
 use base64ct::{Base64, Encoding};
-use sqlx::postgres::PgPoolOptions;
+use sqlx::{postgres::PgPoolOptions, PgPool};
 use tower_http::trace::TraceLayer;
 use tracing_subscriber::EnvFilter;
 
 #[tokio::main]
-async fn main() {
-    if env::args().nth(1).as_deref() == Some("hash-senha") {
-        return imprimir_hash();
+async fn main() -> ExitCode {
+    let args: Vec<String> = env::args().skip(1).collect();
+    match args.iter().map(String::as_str).collect::<Vec<_>>()[..] {
+        ["hash-senha"] => imprimir_hash(),
+        ["import", arquivo] => importar(arquivo).await,
+        [] => {
+            servir().await;
+            ExitCode::SUCCESS
+        }
+        _ => {
+            eprintln!("uso: treino-hibrido [hash-senha | import <arquivo.json | ->]");
+            ExitCode::FAILURE
+        }
     }
+}
+
+async fn servir() {
 
     tracing_subscriber::fmt()
         .with_env_filter(EnvFilter::try_from_default_env().unwrap_or_else(|_| "info".into()))
         .init();
 
-    let database_url = env::var("DATABASE_URL").expect("DATABASE_URL não definida");
     let static_dir = PathBuf::from(env::var("STATIC_DIR").unwrap_or_else(|_| "static".into()));
     let bind_addr = env::var("BIND_ADDR").unwrap_or_else(|_| "0.0.0.0:8080".into());
 
-    let db = PgPoolOptions::new()
-        .max_connections(5)
-        .acquire_timeout(Duration::from_secs(3))
-        .connect(&database_url)
-        .await
-        .expect("falha ao conectar no Postgres");
-
-    sqlx::migrate!("./migrations")
-        .run(&db)
-        .await
-        .expect("falha ao rodar as migrations");
-
+    let db = conectar().await;
     let senha_hash = senha_hash_do_env();
     let app = treino_hibrido::app(db, &static_dir, senha_hash).layer(TraceLayer::new_for_http());
 
@@ -45,7 +46,51 @@ async fn main() {
         .expect("erro no servidor");
 }
 
-fn imprimir_hash() {
+async fn conectar() -> PgPool {
+    let database_url = env::var("DATABASE_URL").expect("DATABASE_URL não definida");
+    let db = PgPoolOptions::new()
+        .max_connections(5)
+        .acquire_timeout(Duration::from_secs(3))
+        .connect(&database_url)
+        .await
+        .expect("falha ao conectar no Postgres");
+
+    sqlx::migrate!("./migrations")
+        .run(&db)
+        .await
+        .expect("falha ao rodar as migrations");
+    db
+}
+
+// "-" lê da entrada padrão, para importar de fora do container sem montar volume.
+async fn importar(arquivo: &str) -> ExitCode {
+    let json = if arquivo == "-" {
+        let mut json = String::new();
+        io::stdin().read_to_string(&mut json).map(|_| json)
+    } else {
+        fs::read_to_string(arquivo)
+    };
+    let json = match json {
+        Ok(json) => json,
+        Err(e) => {
+            eprintln!("falha ao ler {arquivo}: {e}");
+            return ExitCode::FAILURE;
+        }
+    };
+
+    match treino_hibrido::programa::importar(&conectar().await, &json).await {
+        Ok(resumo) => {
+            println!("Programa importado e ativo: {resumo}.");
+            ExitCode::SUCCESS
+        }
+        Err(e) => {
+            eprintln!("import recusado: {e}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+fn imprimir_hash() -> ExitCode {
     eprintln!("Digite a senha e tecle Enter:");
     let mut senha = String::new();
     io::stdin().read_line(&mut senha).expect("falha ao ler a senha");
@@ -53,6 +98,7 @@ fn imprimir_hash() {
     assert!(!senha.is_empty(), "senha vazia");
     let hash = treino_hibrido::auth::gerar_hash(senha);
     println!("{}", Base64::encode_string(hash.as_bytes()));
+    ExitCode::SUCCESS
 }
 
 // Vem em base64 porque o hash argon2 tem `$`, que o Compose interpola em arquivos .env.

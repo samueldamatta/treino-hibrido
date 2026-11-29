@@ -1,5 +1,6 @@
 pub mod auth;
 pub mod limitador;
+pub mod programa;
 
 use std::path::Path;
 
