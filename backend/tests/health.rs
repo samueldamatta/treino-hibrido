@@ -12,7 +12,7 @@ async fn get_status(app: axum::Router, uri: &str) -> StatusCode {
 #[sqlx::test]
 async fn health_is_ok_when_database_is_reachable(db: PgPool) {
     let dir = tempfile::tempdir().unwrap();
-    let app = treino_hibrido::app(db, dir.path());
+    let app = treino_hibrido::app(db, dir.path(), String::new());
 
     assert_eq!(get_status(app, "/api/health").await, StatusCode::OK);
 }
@@ -24,7 +24,7 @@ async fn health_is_unavailable_when_database_is_unreachable() {
         .connect_lazy("postgres://nobody:nothing@127.0.0.1:1/none")
         .unwrap();
     let dir = tempfile::tempdir().unwrap();
-    let app = treino_hibrido::app(db, dir.path());
+    let app = treino_hibrido::app(db, dir.path(), String::new());
 
     assert_eq!(get_status(app, "/api/health").await, StatusCode::SERVICE_UNAVAILABLE);
 }

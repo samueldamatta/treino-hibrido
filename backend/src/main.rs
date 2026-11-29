@@ -26,7 +26,8 @@ async fn main() {
         .await
         .expect("falha ao rodar as migrations");
 
-    let app = treino_hibrido::app(db, &static_dir).layer(TraceLayer::new_for_http());
+    let senha_hash = env::var("SENHA_HASH").expect("SENHA_HASH não definida");
+    let app = treino_hibrido::app(db, &static_dir, senha_hash).layer(TraceLayer::new_for_http());
 
     let listener = tokio::net::TcpListener::bind(&bind_addr)
         .await
