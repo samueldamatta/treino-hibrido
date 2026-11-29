@@ -43,19 +43,29 @@ export default function RegistroSeries({ p, tipo }: { p: Prescricao; tipo: TipoB
   );
   const [situacoes, setSituacoes] = useState<Record<number, Situacao>>({});
   const pendentes = useRef(new Map<number, { timer: number; rascunho: Rascunho }>());
+  // Uma fila por Série: um envio antigo nunca chega depois do novo.
+  const filas = useRef(new Map<number, Promise<unknown>>());
+  const versoes = useRef(new Map<number, number>());
 
-  function salvar(numero: number, rascunho: Rascunho) {
+  function salvar(numero: number, rascunho: Rascunho, saindo = false) {
     const pendente = pendentes.current.get(numero);
     if (pendente) clearTimeout(pendente.timer);
     pendentes.current.delete(numero);
     const campos = paraCampos(rascunho);
     const marcar = (s: Situacao) => setSituacoes((atual) => ({ ...atual, [numero]: s }));
     if (!campos) return marcar("invalido");
+    const versao = (versoes.current.get(numero) ?? 0) + 1;
+    versoes.current.set(numero, versao);
+    const atual = () => versoes.current.get(numero) === versao;
     marcar("salvando");
-    api.registrarSerie(p.id, numero, campos).then(
-      () => marcar("salvo"),
-      () => marcar("erro"),
-    );
+    const enviar = () =>
+      api.registrarSerie(p.id, numero, campos).then(
+        () => atual() && marcar("salvo"),
+        () => atual() && marcar("erro"),
+      );
+    // Saindo da página não dá para esperar a fila: envia já.
+    const envio = saindo ? enviar() : (filas.current.get(numero) ?? Promise.resolve()).then(enviar);
+    filas.current.set(numero, envio);
   }
 
   function editar(numero: number, rascunho: Rascunho, imediato = false) {
@@ -68,7 +78,8 @@ export default function RegistroSeries({ p, tipo }: { p: Prescricao; tipo: TipoB
   }
 
   function descarregar(numero?: number) {
-    for (const [n, { rascunho }] of [...pendentes.current]) if (numero === undefined || n === numero) salvar(n, rascunho);
+    const saindo = numero === undefined;
+    for (const [n, { rascunho }] of [...pendentes.current]) if (saindo || n === numero) salvar(n, rascunho, saindo);
   }
 
   // Ao sair da tela ou fechar a página, salva o que ainda estava esperando.
