@@ -60,3 +60,9 @@ Estado de uma Semana cujos Treinos A, B e C estão todos concluídos; nunca é m
 **Recorde pessoal**:
 A maior carga já registrada numa Série de um Exercício (na parte pesada, quando houver), considerando todos os Programas.
 _Avoid_: PR
+
+## Acesso
+
+**Sessão de login**:
+O acesso aberto por um login com a senha única, guardado num cookie por 90 dias. No código aparece como `sessao`; não confundir com Treino ("sessão" de musculação).
+_Avoid_: Sessão (sozinho, quando houver ambiguidade)
