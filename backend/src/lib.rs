@@ -23,9 +23,14 @@ pub fn app(db: PgPool, static_dir: &Path, senha_hash: String) -> Router {
     let protegida = Router::new()
         .route("/sessao", get(|| async { StatusCode::NO_CONTENT }))
         .route("/programa", get(telas::programa))
+        .route("/treinos/{id}", get(telas::treino))
         .route(
             "/treinos/{id}/conclusao",
             put(telas::concluir_treino).delete(telas::reabrir_treino),
+        )
+        .route(
+            "/prescricoes/{id}/conclusao",
+            put(telas::concluir_exercicio).delete(telas::reabrir_exercicio),
         )
         .fallback(|| async { StatusCode::NOT_FOUND })
         .layer(middleware::from_fn_with_state(state.clone(), auth::exigir_sessao));

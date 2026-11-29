@@ -114,3 +114,140 @@ pub async fn concluir_treino(State(db): State<PgPool>, Path(id): Path<i64>) -> R
 pub async fn reabrir_treino(State(db): State<PgPool>, Path(id): Path<i64>) -> Result<StatusCode, StatusCode> {
     marcar(&db, &TREINO, id, false).await
 }
+
+const PRESCRICAO: Marcacao =
+    Marcacao { plano: "prescricoes", feitos: "exercicios_concluidos", coluna: "prescricao_id" };
+
+pub async fn concluir_exercicio(State(db): State<PgPool>, Path(id): Path<i64>) -> Result<StatusCode, StatusCode> {
+    marcar(&db, &PRESCRICAO, id, true).await
+}
+
+pub async fn reabrir_exercicio(State(db): State<PgPool>, Path(id): Path<i64>) -> Result<StatusCode, StatusCode> {
+    marcar(&db, &PRESCRICAO, id, false).await
+}
+
+#[derive(Serialize)]
+pub struct Treino {
+    id: i64,
+    semana: i16,
+    letra: String,
+    grupo: String,
+    concluido_em: Option<String>,
+    blocos: Vec<Bloco>,
+}
+
+#[derive(Serialize)]
+struct Bloco {
+    tipo: String,
+    intervalo_seg: i32,
+    prescricoes: Vec<Prescricao>,
+}
+
+#[derive(Serialize)]
+struct Prescricao {
+    id: i64,
+    series: Option<i16>,
+    repeticoes: Option<String>,
+    estado: Estado,
+    exercicio: Exercicio,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "lowercase")]
+enum Estado {
+    Pendente,
+    Concluido,
+    // Treino concluído com o Exercício sem check.
+    Pulado,
+}
+
+#[derive(Serialize)]
+struct Exercicio {
+    id: String,
+    nome: String,
+    video: Option<String>,
+}
+
+#[derive(sqlx::FromRow)]
+struct LinhaCabecalho {
+    semana: i16,
+    letra: String,
+    grupo: String,
+    concluido_em: Option<String>,
+}
+
+#[derive(sqlx::FromRow)]
+struct LinhaPrescricao {
+    bloco_id: i64,
+    tipo: String,
+    intervalo_seg: i32,
+    id: i64,
+    series: Option<i16>,
+    repeticoes: Option<String>,
+    concluido: bool,
+    exercicio_id: String,
+    nome: String,
+    video: Option<String>,
+}
+
+pub async fn treino(State(db): State<PgPool>, Path(id): Path<i64>) -> Result<Json<Treino>, StatusCode> {
+    let cabecalho: LinhaCabecalho = sqlx::query_as(&format!(
+        "SELECT s.numero AS semana, t.letra, t.grupo, \
+                to_char(tc.concluido_em AT TIME ZONE 'UTC', {ISO}) AS concluido_em \
+         FROM treinos t \
+         JOIN semanas s ON s.id = t.semana_id \
+         LEFT JOIN treinos_concluidos tc ON tc.treino_id = t.id \
+         WHERE t.id = $1"
+    ))
+    .bind(id)
+    .fetch_optional(&db)
+    .await
+    .map_err(erro_do_banco)?
+    .ok_or(StatusCode::NOT_FOUND)?;
+
+    let linhas: Vec<LinhaPrescricao> = sqlx::query_as(
+        "SELECT b.id AS bloco_id, b.tipo, b.intervalo_seg, p.id, p.series, p.repeticoes, \
+                ec.prescricao_id IS NOT NULL AS concluido, \
+                e.id AS exercicio_id, e.nome, e.video \
+         FROM blocos b \
+         JOIN prescricoes p ON p.bloco_id = b.id \
+         JOIN exercicios e ON e.id = p.exercicio_id \
+         LEFT JOIN exercicios_concluidos ec ON ec.prescricao_id = p.id \
+         WHERE b.treino_id = $1 \
+         ORDER BY b.ordem, p.ordem",
+    )
+    .bind(id)
+    .fetch_all(&db)
+    .await
+    .map_err(erro_do_banco)?;
+
+    let treino_concluido = cabecalho.concluido_em.is_some();
+    let mut blocos: Vec<(i64, Bloco)> = Vec::new();
+    for l in linhas {
+        if blocos.last().is_none_or(|(id, _)| *id != l.bloco_id) {
+            let bloco = Bloco { tipo: l.tipo, intervalo_seg: l.intervalo_seg, prescricoes: vec![] };
+            blocos.push((l.bloco_id, bloco));
+        }
+        let estado = match (l.concluido, treino_concluido) {
+            (true, _) => Estado::Concluido,
+            (false, true) => Estado::Pulado,
+            (false, false) => Estado::Pendente,
+        };
+        blocos.last_mut().unwrap().1.prescricoes.push(Prescricao {
+            id: l.id,
+            series: l.series,
+            repeticoes: l.repeticoes,
+            estado,
+            exercicio: Exercicio { id: l.exercicio_id, nome: l.nome, video: l.video },
+        });
+    }
+
+    Ok(Json(Treino {
+        id,
+        semana: cabecalho.semana,
+        letra: cabecalho.letra,
+        grupo: cabecalho.grupo,
+        concluido_em: cabecalho.concluido_em,
+        blocos: blocos.into_iter().map(|(_, b)| b).collect(),
+    }))
+}

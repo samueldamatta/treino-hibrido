@@ -129,3 +129,89 @@ async fn completing_a_workout_that_does_not_exist_is_not_found(db: PgPool) {
 
     assert_eq!(status, StatusCode::NOT_FOUND);
 }
+
+#[sqlx::test]
+async fn a_workout_shows_its_blocks_in_order_with_prescriptions_and_videos(db: PgPool) {
+    let cliente = Cliente::com_programa(db).await;
+    let id = cliente.id_do_treino(1, "A").await;
+
+    let treino = cliente.get(&format!("/api/treinos/{id}")).await;
+
+    assert_eq!(treino["letra"], "A");
+    assert_eq!(treino["grupo"], "Peito fictício");
+    assert_eq!(treino["semana"], 1);
+    assert_eq!(treino["concluido_em"], Value::Null);
+    let blocos: Vec<_> = treino["blocos"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|b| (b["tipo"].clone(), b["intervalo_seg"].clone(), b["prescricoes"].as_array().unwrap().len()))
+        .collect();
+    assert_eq!(
+        blocos,
+        [
+            (json!("aquecimento"), json!(60), 1),
+            (json!("bi_set"), json!(90), 2),
+            (json!("drop_set"), json!(120), 1),
+        ]
+    );
+    let flexao = &treino["blocos"][1]["prescricoes"][1];
+    assert_eq!(flexao["series"], 3);
+    assert_eq!(flexao["repeticoes"], "falha");
+    assert_eq!(flexao["estado"], "pendente");
+    assert_eq!(
+        flexao["exercicio"],
+        json!({ "id": "flexao-ficticia", "nome": "Flexão fictícia", "video": null })
+    );
+    assert_eq!(
+        treino["blocos"][1]["prescricoes"][0]["exercicio"]["video"],
+        "https://www.youtube.com/watch?v=ccccccccccc"
+    );
+    assert_eq!(treino["blocos"][0]["prescricoes"][0]["series"], Value::Null);
+}
+
+#[sqlx::test]
+async fn completing_a_workout_with_a_pending_exercise_marks_that_exercise_skipped(db: PgPool) {
+    let cliente = Cliente::com_programa(db).await;
+    let id = cliente.id_do_treino(1, "A").await;
+    let treino = cliente.get(&format!("/api/treinos/{id}")).await;
+    let supino = treino["blocos"][1]["prescricoes"][0]["id"].as_i64().unwrap();
+
+    let (status, _) = cliente.enviar(Method::PUT, &format!("/api/prescricoes/{supino}/conclusao"), None).await;
+    assert_eq!(status, StatusCode::NO_CONTENT);
+    let treino = cliente.get(&format!("/api/treinos/{id}")).await;
+    assert_eq!(treino["blocos"][1]["prescricoes"][0]["estado"], "concluido");
+    assert_eq!(treino["blocos"][1]["prescricoes"][1]["estado"], "pendente");
+
+    cliente.enviar(Method::PUT, &format!("/api/treinos/{id}/conclusao"), None).await;
+
+    let treino = cliente.get(&format!("/api/treinos/{id}")).await;
+    assert!(treino["concluido_em"].is_string());
+    assert_eq!(treino["blocos"][1]["prescricoes"][0]["estado"], "concluido");
+    assert_eq!(treino["blocos"][1]["prescricoes"][1]["estado"], "pulado");
+}
+
+#[sqlx::test]
+async fn unchecking_an_exercise_makes_it_pending_again(db: PgPool) {
+    let cliente = Cliente::com_programa(db).await;
+    let id = cliente.id_do_treino(1, "B").await;
+    let uri = |p: i64| format!("/api/prescricoes/{p}/conclusao");
+    let treino = cliente.get(&format!("/api/treinos/{id}")).await;
+    let cadeira = treino["blocos"][1]["prescricoes"][0]["id"].as_i64().unwrap();
+
+    cliente.enviar(Method::PUT, &uri(cadeira), None).await;
+    let (status, _) = cliente.enviar(Method::DELETE, &uri(cadeira), None).await;
+
+    assert_eq!(status, StatusCode::NO_CONTENT);
+    let treino = cliente.get(&format!("/api/treinos/{id}")).await;
+    assert_eq!(treino["blocos"][1]["prescricoes"][0]["estado"], "pendente");
+}
+
+#[sqlx::test]
+async fn a_workout_that_does_not_exist_is_not_found(db: PgPool) {
+    let cliente = Cliente::com_programa(db).await;
+
+    let (status, _) = cliente.enviar(Method::GET, "/api/treinos/999999", None).await;
+
+    assert_eq!(status, StatusCode::NOT_FOUND);
+}
