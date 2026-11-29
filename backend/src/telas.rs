@@ -277,6 +277,7 @@ pub async fn treino(State(db): State<PgPool>, Path(id): Path<i64>) -> Result<Jso
          JOIN prescricoes p ON p.id = s.prescricao_id \
          JOIN blocos b ON b.id = p.bloco_id \
          WHERE b.treino_id = $1 \
+           AND num_nonnulls(s.kg, s.repeticoes, s.kg_leve, s.repeticoes_leve) > 0 \
          ORDER BY s.numero",
     )
     .bind(id)

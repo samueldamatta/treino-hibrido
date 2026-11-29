@@ -158,3 +158,18 @@ async fn a_set_with_heavy_and_light_parts_suggests_both(db: PgPool) {
     assert_eq!(remada_3x10["sugestao"]["kg_leve"], 35.0);
     assert_eq!(remada_3x10["sugestao"]["referencia"], json!({ "series": 3, "repeticoes": "6/12" }));
 }
+
+#[sqlx::test]
+async fn clearing_and_retyping_an_old_set_does_not_make_it_the_newest(db: PgPool) {
+    let cliente = Cliente::com_programa(db).await;
+    let supino_semana_1 = prescricao(&cliente, 1, "C", 1, 1).await;
+    let supino_semana_5 = prescricao(&cliente, 5, "A", 0, 0).await;
+    registrar(&cliente, &supino_semana_1, 1, json!({ "kg": 40, "repeticoes": 12 })).await;
+    registrar(&cliente, &supino_semana_5, 1, json!({ "kg": 50, "repeticoes": 12 })).await;
+
+    registrar(&cliente, &supino_semana_1, 1, json!({ "kg": null, "repeticoes": null })).await;
+    registrar(&cliente, &supino_semana_1, 1, json!({ "kg": 41, "repeticoes": 12 })).await;
+
+    let supino_3x15 = prescricao(&cliente, 1, "A", 1, 0).await;
+    assert_eq!(supino_3x15["sugestao"]["kg"], 50.0);
+}

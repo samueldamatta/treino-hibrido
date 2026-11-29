@@ -17,10 +17,6 @@ pub struct Serie {
 }
 
 impl Serie {
-    fn vazia(&self) -> bool {
-        self.kg.is_none() && self.repeticoes.is_none() && self.kg_leve.is_none() && self.repeticoes_leve.is_none()
-    }
-
     fn cabe_em(&self, p: &Alvo) -> bool {
         let com_leve = matches!(p.tipo.as_str(), "drop_set" | "seis_pesada_doze_leve");
         let sem_carga_indevida = p.com_carga || (self.kg.is_none() && self.kg_leve.is_none());
@@ -66,14 +62,7 @@ async fn gravar(db: &PgPool, prescricao: i64, numero: i16, serie: &Serie) -> Res
         return Ok(StatusCode::NOT_FOUND);
     };
 
-    if serie.vazia() {
-        sqlx::query("DELETE FROM series WHERE prescricao_id = $1 AND numero = $2")
-            .bind(prescricao)
-            .bind(numero)
-            .execute(db)
-            .await?;
-        return Ok(StatusCode::NO_CONTENT);
-    }
+    // Apagar tudo deixa a linha vazia (mantém registrada_em); a leitura ignora Séries vazias.
     if !serie.cabe_em(&alvo) {
         return Ok(StatusCode::UNPROCESSABLE_ENTITY);
     }
