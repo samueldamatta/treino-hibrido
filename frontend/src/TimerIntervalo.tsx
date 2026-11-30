@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import { Timer, ajustar, pausar, restante, retomar } from "./intervalo";
 
 const PASSO_S = 15;
-const AVISO_MS = 5000;
 
 function relogio(s: number): string {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
@@ -23,9 +22,7 @@ export default function TimerIntervalo({ timer, onMudar }: { timer: Timer | null
   useEffect(() => {
     if (!acabou) return;
     navigator.vibrate?.([300, 150, 300]);
-    const id = window.setTimeout(() => onMudar(null), AVISO_MS);
-    return () => clearTimeout(id);
-  }, [acabou, onMudar]);
+  }, [acabou]);
 
   if (!timer) return null;
   const pausado = timer.pausadoMs !== undefined;
@@ -37,12 +34,12 @@ export default function TimerIntervalo({ timer, onMudar }: { timer: Timer | null
         <span className="tempo">Fim do Intervalo</span>
       ) : (
         <>
-          <button onClick={() => mudar((t, a) => ajustar(t, -PASSO_S, a))} aria-label="Menos 15 segundos">
-            −15
+          <button onClick={() => mudar((t, a) => ajustar(t, -PASSO_S, a))} aria-label={`Menos ${PASSO_S} segundos`}>
+            −{PASSO_S}
           </button>
           <span className="tempo">{relogio(falta)}</span>
-          <button onClick={() => mudar((t, a) => ajustar(t, PASSO_S, a))} aria-label="Mais 15 segundos">
-            +15
+          <button onClick={() => mudar((t, a) => ajustar(t, PASSO_S, a))} aria-label={`Mais ${PASSO_S} segundos`}>
+            +{PASSO_S}
           </button>
           <button onClick={() => mudar(pausado ? retomar : pausar)}>{pausado ? "Retomar" : "Pausar"}</button>
         </>
