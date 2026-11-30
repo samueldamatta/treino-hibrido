@@ -15,7 +15,11 @@ function ler(): Rota {
   if (tela === "treino" && Number.isInteger(n)) return { tela, id: n };
   if (tela === "exercicio" && valor) {
     const treino = Number(origem);
-    return { tela, id: decodeURIComponent(valor), treino: origem && Number.isInteger(treino) ? treino : undefined };
+    try {
+      return { tela, id: decodeURIComponent(valor), treino: origem && Number.isInteger(treino) ? treino : undefined };
+    } catch {
+      return { tela: "inicio" };
+    }
   }
   return { tela: "inicio" };
 }
