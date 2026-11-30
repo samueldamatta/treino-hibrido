@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { ErroApi, Programa, api } from "./api";
+import ExercicioTela from "./ExercicioTela";
 import { useRota } from "./rota";
 import SemanaTela from "./SemanaTela";
 import TreinoTela from "./TreinoTela";
@@ -10,7 +11,7 @@ export default function Navegacao() {
   const [erro, setErro] = useState<string | null>(null);
 
   // Recarrega ao voltar para a Semana: concluir um Treino muda o status dela.
-  const naSemana = rota.tela !== "treino";
+  const naSemana = rota.tela === "inicio" || rota.tela === "semana";
   useEffect(() => {
     if (!naSemana) return;
     api
@@ -26,6 +27,7 @@ export default function Navegacao() {
   }, [naSemana, rota]);
 
   if (rota.tela === "treino") return <TreinoTela id={rota.id} />;
+  if (rota.tela === "exercicio") return <ExercicioTela id={rota.id} treino={rota.treino} />;
   if (erro) return <p className="erro" role="alert">{erro}</p>;
   if (!programa) return <p className="status">Carregando…</p>;
 

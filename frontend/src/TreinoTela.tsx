@@ -64,6 +64,7 @@ export default function TreinoTela({ id }: { id: number }) {
               <LinhaPrescricao
                 key={p.id}
                 p={p}
+                treino={treino.id}
                 tipo={b.tipo}
                 onSerieCompleta={
                   b.intervalo_seg > 0 && disparaIntervalo(b.tipo, j, b.prescricoes.length)
@@ -96,6 +97,7 @@ export default function TreinoTela({ id }: { id: number }) {
 
 function LinhaPrescricao({
   p,
+  treino,
   tipo,
   desabilitado,
   onSerieCompleta,
@@ -103,6 +105,7 @@ function LinhaPrescricao({
   onVideo,
 }: {
   p: Prescricao;
+  treino: number;
   tipo: TipoBloco;
   desabilitado: boolean;
   onSerieCompleta?: () => void;
@@ -133,6 +136,11 @@ function LinhaPrescricao({
         </span>
       </label>
       <div className="acoes">
+        {p.exercicio.com_carga && (
+          <a className="evolucao" href={`#/exercicio/${encodeURIComponent(p.exercicio.id)}/${treino}`}>
+            Evolução
+          </a>
+        )}
         {p.exercicio.video && (
           <a className="video" href={p.exercicio.video} target="_blank" rel="noopener noreferrer">
             ▶ Vídeo

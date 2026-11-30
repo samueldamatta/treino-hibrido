@@ -43,7 +43,7 @@ struct LinhaTreino {
     concluido_em: Option<String>,
 }
 
-fn erro_do_banco(_: sqlx::Error) -> StatusCode {
+pub(crate) fn erro_do_banco(_: sqlx::Error) -> StatusCode {
     StatusCode::SERVICE_UNAVAILABLE
 }
 
@@ -155,6 +155,8 @@ struct Prescricao {
     exercicio: Exercicio,
     series_feitas: Vec<Serie>,
     sugestao: Option<Sugestao>,
+    // Recorde pessoal fora desta Prescrição: uma Série acima dele bate o recorde.
+    recorde: Option<f64>,
 }
 
 #[derive(Serialize)]
@@ -214,6 +216,7 @@ struct LinhaPrescricao {
     sug_series: Option<i16>,
     sug_repeticoes: Option<String>,
     sug_mesmas_repeticoes: Option<bool>,
+    recorde: Option<f64>,
 }
 
 #[derive(sqlx::FromRow)]
@@ -256,7 +259,9 @@ pub async fn treino(State(db): State<PgPool>, Path(id): Path<i64>) -> Result<Jso
                 ec.prescricao_id IS NOT NULL AS concluido, \
                 e.id AS exercicio_id, e.nome, e.video, e.com_carga, \
                 sug.kg AS sug_kg, sug.kg_leve AS sug_kg_leve, sug.series AS sug_series, \
-                sug.repeticoes AS sug_repeticoes, sug.mesmas_repeticoes AS sug_mesmas_repeticoes \
+                sug.repeticoes AS sug_repeticoes, sug.mesmas_repeticoes AS sug_mesmas_repeticoes, \
+                (SELECT max(s.kg)::float8 FROM series s JOIN prescricoes op ON op.id = s.prescricao_id \
+                 WHERE op.exercicio_id = p.exercicio_id AND op.id <> p.id) AS recorde \
          FROM blocos b \
          JOIN prescricoes p ON p.bloco_id = b.id \
          JOIN exercicios e ON e.id = p.exercicio_id \
@@ -314,6 +319,7 @@ pub async fn treino(State(db): State<PgPool>, Path(id): Path<i64>) -> Result<Jso
                 referencia: (l.sug_mesmas_repeticoes != Some(true))
                     .then_some(Referencia { series: l.sug_series, repeticoes: l.sug_repeticoes }),
             }),
+            recorde: l.recorde,
         });
     }
 

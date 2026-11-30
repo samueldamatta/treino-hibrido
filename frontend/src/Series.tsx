@@ -1,6 +1,7 @@
 import { ChangeEvent, useEffect, useRef, useState } from "react";
 import { Campos, Prescricao, Serie, TipoBloco, api, formatarKg, textoPrescricao } from "./api";
 import { serieCompleta } from "./disparo";
+import { bateRecorde } from "./evolucao";
 
 type Campo = keyof Campos;
 type Rascunho = Record<Campo, string>;
@@ -144,10 +145,15 @@ export default function RegistroSeries({
           />
         );
         const podeConfirmar = sugestao !== null && r.kg === "";
+        // Uma Série anterior desta Prescrição que já bateu o recorde vira o novo alvo.
+        const anteriores = Array.from({ length: numero - 1 }, (_, i) => paraCampos(rascunhos[i + 1])?.kg ?? null);
+        const alvo = p.recorde === null ? null : Math.max(p.recorde, ...anteriores.filter((kg) => kg !== null));
+        const recorde = comCarga && bateRecorde(paraCampos(r)?.kg ?? null, alvo);
         return (
-          <div key={numero} className={`serie ${situacao ?? ""}`}>
+          <div key={numero} className={`serie ${situacao ?? ""}${recorde ? " recorde" : ""}`}>
             <span className="numero">{numero}</span>
             <div className="partes">
+              {recorde && <span className="selo-recorde">Recorde pessoal!</span>}
               <div className="parte">
                 {dupla && <span className="rotulo-parte">pesada</span>}
                 {comCarga && entrada("kg", "kg", sugestao?.kg)}

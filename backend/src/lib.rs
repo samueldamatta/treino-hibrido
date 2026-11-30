@@ -1,4 +1,5 @@
 pub mod auth;
+pub mod evolucao;
 pub mod limitador;
 pub mod programa;
 pub mod series;
@@ -35,6 +36,7 @@ pub fn app(db: PgPool, static_dir: &Path, senha_hash: String) -> Router {
         )
         .route("/prescricoes/{id}/series/{numero}", put(series::registrar))
         .route("/exercicios/{id}/video", put(telas::trocar_video))
+        .route("/exercicios/{id}/evolucao", get(evolucao::evolucao))
         .fallback(|| async { StatusCode::NOT_FOUND })
         .layer(middleware::from_fn_with_state(state.clone(), auth::exigir_sessao));
 

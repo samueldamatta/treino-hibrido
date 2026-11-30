@@ -29,6 +29,8 @@ export type Prescricao = Alvo & {
   exercicio: Exercicio;
   series_feitas: Serie[];
   sugestao: Sugestao | null;
+  // Maior carga do Exercício fora desta Prescrição.
+  recorde: number | null;
 };
 export type Bloco = { tipo: TipoBloco; intervalo_seg: number; prescricoes: Prescricao[] };
 export type Treino = {
@@ -38,6 +40,14 @@ export type Treino = {
   grupo: string;
   concluido_em: string | null;
   blocos: Bloco[];
+};
+
+// programa: ordem de import, para não misturar a Semana 1 de Programas diferentes.
+export type PontoSemana = { programa: number; semana: number; kg: number };
+export type Evolucao = {
+  exercicio: { id: string; nome: string };
+  recorde: number | null;
+  semanas: PontoSemana[];
 };
 
 export class ErroApi extends Error {
@@ -69,6 +79,8 @@ export const api = {
     enviar(feito ? "PUT" : "DELETE", `/api/prescricoes/${prescricao}/conclusao`),
   trocarVideo: (exercicio: string, video: string | null) =>
     enviar("PUT", `/api/exercicios/${exercicio}/video`, { video }),
+  evolucao: (exercicio: string) =>
+    enviar("GET", `/api/exercicios/${encodeURIComponent(exercicio)}/evolucao`).then((r) => r.json() as Promise<Evolucao>),
   registrarSerie: (prescricao: number, numero: number, serie: Campos) =>
     enviar("PUT", `/api/prescricoes/${prescricao}/series/${numero}`, serie),
 };

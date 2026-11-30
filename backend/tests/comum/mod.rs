@@ -63,5 +63,17 @@ impl Cliente {
         let treinos = semana["treinos"].as_array().unwrap();
         treinos.iter().find(|t| t["letra"] == letra).unwrap()["id"].as_i64().unwrap()
     }
-}
 
+    // Posição (bloco, prescrição) no Treino do Programa fictício.
+    pub async fn prescricao(&self, semana: u64, letra: &str, bloco: usize, ordem: usize) -> Value {
+        let id = self.id_do_treino(semana, letra).await;
+        let treino = self.get(&format!("/api/treinos/{id}")).await;
+        treino["blocos"][bloco]["prescricoes"][ordem].clone()
+    }
+
+    pub async fn registrar(&self, prescricao: &Value, numero: u64, serie: Value) -> StatusCode {
+        let id = prescricao["id"].as_i64().unwrap();
+        let (status, _) = self.enviar(Method::PUT, &format!("/api/prescricoes/{id}/series/{numero}"), Some(serie)).await;
+        status
+    }
+}
