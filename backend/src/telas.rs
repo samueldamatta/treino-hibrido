@@ -43,7 +43,7 @@ struct LinhaTreino {
     concluido_em: Option<String>,
 }
 
-fn erro_do_banco(_: sqlx::Error) -> StatusCode {
+pub(crate) fn erro_do_banco(_: sqlx::Error) -> StatusCode {
     StatusCode::SERVICE_UNAVAILABLE
 }
 

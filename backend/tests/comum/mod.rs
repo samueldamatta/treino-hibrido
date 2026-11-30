@@ -63,10 +63,7 @@ impl Cliente {
         let treinos = semana["treinos"].as_array().unwrap();
         treinos.iter().find(|t| t["letra"] == letra).unwrap()["id"].as_i64().unwrap()
     }
-}
 
-
-impl Cliente {
     // Posição (bloco, prescrição) no Treino do Programa fictício.
     pub async fn prescricao(&self, semana: u64, letra: &str, bloco: usize, ordem: usize) -> Value {
         let id = self.id_do_treino(semana, letra).await;

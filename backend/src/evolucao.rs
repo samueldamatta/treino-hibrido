@@ -6,6 +6,8 @@ use axum::{
 use serde::Serialize;
 use sqlx::PgPool;
 
+use crate::telas::erro_do_banco;
+
 #[derive(Serialize)]
 pub struct Evolucao {
     exercicio: Exercicio,
@@ -27,12 +29,11 @@ struct PontoSemana {
 }
 
 pub async fn evolucao(State(db): State<PgPool>, Path(id): Path<String>) -> Result<Json<Evolucao>, StatusCode> {
-    let erro = |_| StatusCode::SERVICE_UNAVAILABLE;
     let exercicio: Exercicio = sqlx::query_as("SELECT id, nome FROM exercicios WHERE id = $1")
         .bind(&id)
         .fetch_optional(&db)
         .await
-        .map_err(erro)?
+        .map_err(erro_do_banco)?
         .ok_or(StatusCode::NOT_FOUND)?;
 
     // kg é a parte pesada; programa é a ordem de import, para a Semana 1 de dois Programas não se misturar.
@@ -51,7 +52,7 @@ pub async fn evolucao(State(db): State<PgPool>, Path(id): Path<String>) -> Resul
     .bind(&id)
     .fetch_all(&db)
     .await
-    .map_err(erro)?;
+    .map_err(erro_do_banco)?;
 
     let recorde = semanas.iter().map(|s| s.kg).reduce(f64::max);
     Ok(Json(Evolucao { exercicio, recorde, semanas }))
