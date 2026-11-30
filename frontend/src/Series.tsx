@@ -67,8 +67,7 @@ export default function RegistroSeries({
     const campos = paraCampos(rascunho);
     const marcar = (s: Situacao) => setSituacoes((atual) => ({ ...atual, [numero]: s }));
     if (!campos) return marcar("invalido");
-    if (!serieCompleta(campos, { comCarga, dupla })) completas.current.delete(numero);
-    else if (!completas.current.has(numero) && !saindo) {
+    if (serieCompleta(campos, { comCarga, dupla }) && !completas.current.has(numero) && !saindo) {
       completas.current.add(numero);
       onSerieCompleta?.();
     }
