@@ -1,5 +1,6 @@
 import { FormEvent, useCallback, useEffect, useState } from "react";
-import { ErroApi, Exercicio, Prescricao, TIPOS, Treino, api, formatarData, textoIntervalo, textoPrescricao } from "./api";
+import { ErroApi, Exercicio, Prescricao, TIPOS, TipoBloco, Treino, api, formatarData, textoIntervalo, textoPrescricao } from "./api";
+import RegistroSeries from "./Series";
 
 export default function TreinoTela({ id }: { id: number }) {
   const [treino, setTreino] = useState<Treino | null>(null);
@@ -59,6 +60,7 @@ export default function TreinoTela({ id }: { id: number }) {
               <LinhaPrescricao
                 key={p.id}
                 p={p}
+                tipo={b.tipo}
                 desabilitado={salvando}
                 onCheck={(feito) => salvar(() => api.concluirExercicio(p.id, feito))}
                 onVideo={(video) => salvar(() => api.trocarVideo(p.exercicio.id, video))}
@@ -84,11 +86,13 @@ export default function TreinoTela({ id }: { id: number }) {
 
 function LinhaPrescricao({
   p,
+  tipo,
   desabilitado,
   onCheck,
   onVideo,
 }: {
   p: Prescricao;
+  tipo: TipoBloco;
   desabilitado: boolean;
   onCheck: (feito: boolean) => void;
   onVideo: (video: string | null) => Promise<boolean>;
@@ -129,6 +133,7 @@ function LinhaPrescricao({
       {editando && (
         <EditarVideo exercicio={p.exercicio} onSalvar={(v) => onVideo(v).then((ok) => ok && setEditando(false))} />
       )}
+      <RegistroSeries p={p} tipo={tipo} />
     </div>
   );
 }

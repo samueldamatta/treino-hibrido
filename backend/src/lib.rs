@@ -1,6 +1,7 @@
 pub mod auth;
 pub mod limitador;
 pub mod programa;
+pub mod series;
 pub mod telas;
 
 use std::path::Path;
@@ -32,6 +33,7 @@ pub fn app(db: PgPool, static_dir: &Path, senha_hash: String) -> Router {
             "/prescricoes/{id}/conclusao",
             put(telas::concluir_exercicio).delete(telas::reabrir_exercicio),
         )
+        .route("/prescricoes/{id}/series/{numero}", put(series::registrar))
         .route("/exercicios/{id}/video", put(telas::trocar_video))
         .fallback(|| async { StatusCode::NOT_FOUND })
         .layer(middleware::from_fn_with_state(state.clone(), auth::exigir_sessao));
