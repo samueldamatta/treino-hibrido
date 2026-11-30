@@ -44,11 +44,13 @@ export default function RegistroSeries({
   p,
   tipo,
   onSerieCompleta,
+  onTodasCompletas,
 }: {
   p: Prescricao;
   tipo: TipoBloco;
   // numero: a Série que acabou de ficar completa.
   onSerieCompleta?: (numero: number) => void;
+  onTodasCompletas?: () => void;
 }) {
   const total = tipo === "aquecimento" ? 0 : (p.series ?? 0);
   const dupla = tipo === "drop_set" || tipo === "seis_pesada_doze_leve";
@@ -80,6 +82,7 @@ export default function RegistroSeries({
     if (serieCompleta(campos, { comCarga, dupla }) && !completas.current.has(numero) && !saindo) {
       completas.current.add(numero);
       onSerieCompleta?.(numero);
+      if (completas.current.size >= total) onTodasCompletas?.();
     }
     const versao = (versoes.current.get(numero) ?? 0) + 1;
     versoes.current.set(numero, versao);

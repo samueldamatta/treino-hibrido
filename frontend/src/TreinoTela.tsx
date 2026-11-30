@@ -314,7 +314,12 @@ function LinhaPrescricao({
       )}
       {/* Pulado sem nada registrado não mostra as Séries. */}
       {!(pulado && p.series_feitas.length === 0) && (
-        <RegistroSeries p={p} tipo={tipo} onSerieCompleta={onSerieCompleta} />
+        <RegistroSeries
+          p={p}
+          tipo={tipo}
+          onSerieCompleta={onSerieCompleta}
+          onTodasCompletas={() => !feito && onCheck(true)}
+        />
       )}
     </div>
   );
