@@ -1,6 +1,7 @@
 import { ChangeEvent, useEffect, useRef, useState } from "react";
 import { Campos, Prescricao, Serie, TipoBloco, api, formatarKg, textoPrescricao } from "./api";
 import { serieCompleta } from "./disparo";
+import { bateRecorde } from "./evolucao";
 
 type Campo = keyof Campos;
 type Rascunho = Record<Campo, string>;
@@ -144,10 +145,12 @@ export default function RegistroSeries({
           />
         );
         const podeConfirmar = sugestao !== null && r.kg === "";
+        const recorde = comCarga && bateRecorde(paraCampos(r)?.kg ?? null, p.recorde);
         return (
-          <div key={numero} className={`serie ${situacao ?? ""}`}>
+          <div key={numero} className={`serie ${situacao ?? ""}${recorde ? " recorde" : ""}`}>
             <span className="numero">{numero}</span>
             <div className="partes">
+              {recorde && <span className="selo-recorde">Recorde pessoal!</span>}
               <div className="parte">
                 {dupla && <span className="rotulo-parte">pesada</span>}
                 {comCarga && entrada("kg", "kg", sugestao?.kg)}

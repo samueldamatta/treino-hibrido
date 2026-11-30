@@ -1,13 +1,22 @@
 import { useEffect, useState } from "react";
 
 // Navegação pelo hash: o botão voltar do celular funciona sem servidor saber das rotas.
-export type Rota = { tela: "inicio" } | { tela: "semana"; numero: number } | { tela: "treino"; id: number };
+export type Rota =
+  | { tela: "inicio" }
+  | { tela: "semana"; numero: number }
+  | { tela: "treino"; id: number }
+  // treino: de onde se veio, para o voltar.
+  | { tela: "exercicio"; id: string; treino?: number };
 
 function ler(): Rota {
-  const [, tela, valor] = location.hash.split("/");
+  const [, tela, valor, origem] = location.hash.split("/");
   const n = Number(valor);
   if (tela === "semana" && Number.isInteger(n)) return { tela, numero: n };
   if (tela === "treino" && Number.isInteger(n)) return { tela, id: n };
+  if (tela === "exercicio" && valor) {
+    const treino = Number(origem);
+    return { tela, id: decodeURIComponent(valor), treino: origem && Number.isInteger(treino) ? treino : undefined };
+  }
   return { tela: "inicio" };
 }
 
