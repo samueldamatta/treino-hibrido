@@ -1,5 +1,6 @@
 import { ChangeEvent, useEffect, useRef, useState } from "react";
 import { Campos, Prescricao, Serie, TipoBloco, api, formatarKg, textoPrescricao } from "./api";
+import Icone from "./Icone";
 import { serieCompleta } from "./disparo";
 import { bateRecorde } from "./evolucao";
 
@@ -32,6 +33,13 @@ function paraCampos(r: Rascunho): Campos | null {
   return campos;
 }
 
+function campoValido(c: Campo, texto: string): boolean {
+  const t = texto.trim().replace(",", ".");
+  if (t === "") return true;
+  const n = Number(t);
+  return Number.isFinite(n) && n >= 0 && (!c.startsWith("repeticoes") || Number.isInteger(n));
+}
+
 export default function RegistroSeries({
   p,
   tipo,
@@ -39,7 +47,8 @@ export default function RegistroSeries({
 }: {
   p: Prescricao;
   tipo: TipoBloco;
-  onSerieCompleta?: () => void;
+  // numero: a Série que acabou de ficar completa.
+  onSerieCompleta?: (numero: number) => void;
 }) {
   const total = tipo === "aquecimento" ? 0 : (p.series ?? 0);
   const dupla = tipo === "drop_set" || tipo === "seis_pesada_doze_leve";
@@ -70,7 +79,7 @@ export default function RegistroSeries({
     if (!campos) return marcar("invalido");
     if (serieCompleta(campos, { comCarga, dupla }) && !completas.current.has(numero) && !saindo) {
       completas.current.add(numero);
-      onSerieCompleta?.();
+      onSerieCompleta?.(numero);
     }
     const versao = (versoes.current.get(numero) ?? 0) + 1;
     versoes.current.set(numero, versao);
@@ -111,75 +120,134 @@ export default function RegistroSeries({
 
   if (total === 0) return null;
 
-  function confirmarSugestao(numero: number) {
+  // Um toque preenche a Carga sugerida em todas as Séries ainda sem kg.
+  function usarSugestao() {
     if (!sugestao) return;
-    const r = rascunhos[numero];
-    const kg_leve = dupla && r.kg_leve === "" && sugestao.kg_leve !== null ? formatarKg(sugestao.kg_leve) : r.kg_leve;
-    editar(numero, { ...r, kg: formatarKg(sugestao.kg), kg_leve }, true);
+    for (let numero = 1; numero <= total; numero++) {
+      const r = rascunhos[numero];
+      if (r.kg !== "") continue;
+      const kg_leve = dupla && r.kg_leve === "" && sugestao.kg_leve !== null ? formatarKg(sugestao.kg_leve) : r.kg_leve;
+      editar(numero, { ...r, kg: formatarKg(sugestao.kg), kg_leve }, true);
+    }
   }
 
   const referencia = sugestao?.referencia ? textoPrescricao(sugestao.referencia) : null;
+  const faltaKg = Array.from({ length: total }, (_, i) => rascunhos[i + 1]).some((r) => r.kg === "");
+  const textoSugestao = sugestao
+    ? `${formatarKg(sugestao.kg)} kg${dupla && sugestao.kg_leve !== null ? ` / ${formatarKg(sugestao.kg_leve)} kg` : ""}`
+    : "";
 
   return (
-    <div className="series">
-      {sugestao && (
-        <p className="sugestao">
-          Carga sugerida: {formatarKg(sugestao.kg)} kg
-          {dupla && sugestao.kg_leve !== null && ` / ${formatarKg(sugestao.kg_leve)} kg`}
-          {referencia && <span className="referencia"> · referência: {referencia}</span>}
-        </p>
+    <div className="th-series">
+      {sugestao &&
+        (faltaKg ? (
+          <div className="th-sugerida">
+            <span className="txt">
+              Carga sugerida: <b>{textoSugestao}</b>
+              {referencia && <span className="referencia">referência: {referencia}</span>}
+            </span>
+            <button className="th-btn" onClick={usarSugestao}>
+              <Icone nome="check" pequeno />
+              Usar {formatarKg(sugestao.kg)} kg
+            </button>
+          </div>
+        ) : (
+          <div className="th-sugerida aplicada">
+            <span className="txt">
+              Carga sugerida: <b>{textoSugestao}</b>
+            </span>
+            <span className="th-badge done">
+              <Icone nome="check" pequeno />
+              Aplicada
+            </span>
+          </div>
+        ))}
+      {!dupla && (
+        <div className={`th-series-head${comCarga ? "" : " so-reps"}`} aria-hidden="true">
+          <span>Série</span>
+          {comCarga && <span>Carga</span>}
+          <span>Repetições</span>
+          <span />
+        </div>
       )}
       {Array.from({ length: total }, (_, i) => i + 1).map((numero) => {
         const r = rascunhos[numero];
         const situacao = situacoes[numero];
         const mudar = (c: Campo) => (e: ChangeEvent<HTMLInputElement>) => editar(numero, { ...r, [c]: e.target.value });
-        const entrada = (c: Campo, rotulo: string, sugerido?: number | null) => (
-          <input
-            className={c.startsWith("kg") ? "kg" : "reps"}
-            inputMode={c.startsWith("kg") ? "decimal" : "numeric"}
-            aria-label={`${rotulo}, série ${numero} de ${p.exercicio.nome}`}
-            placeholder={sugerido != null ? formatarKg(sugerido) : c.startsWith("kg") ? "kg" : "reps"}
-            value={r[c]}
-            onChange={mudar(c)}
-            onBlur={() => descarregar(numero)}
-          />
-        );
-        const podeConfirmar = sugestao !== null && r.kg === "";
+        const campo = (c: Campo, rotulo: string, sugerido?: number | null) => {
+          const kg = c.startsWith("kg");
+          return (
+            <label className={`th-field${campoValido(c, r[c]) ? "" : " invalid"}`}>
+              <input
+                className="num-input"
+                inputMode={kg ? "decimal" : "numeric"}
+                aria-label={`${rotulo}, série ${numero} de ${p.exercicio.nome}`}
+                aria-invalid={campoValido(c, r[c]) ? undefined : true}
+                placeholder={sugerido != null ? formatarKg(sugerido) : "0"}
+                value={r[c]}
+                onChange={mudar(c)}
+                onBlur={() => descarregar(numero)}
+              />
+              <span className="u">{kg ? "kg" : "reps"}</span>
+            </label>
+          );
+        };
         // Uma Série anterior desta Prescrição que já bateu o recorde vira o novo alvo.
         const anteriores = Array.from({ length: numero - 1 }, (_, i) => paraCampos(rascunhos[i + 1])?.kg ?? null);
         const alvo = p.recorde === null ? null : Math.max(p.recorde, ...anteriores.filter((kg) => kg !== null));
-        const recorde = comCarga && bateRecorde(paraCampos(r)?.kg ?? null, alvo);
+        const kgAtual = paraCampos(r)?.kg ?? null;
+        const recorde = comCarga && bateRecorde(kgAtual, alvo);
+        const feita = serieCompleta(paraCampos(r) ?? { kg: null, repeticoes: null, kg_leve: null, repeticoes_leve: null }, { comCarga, dupla });
+        const classes = `${feita ? " done" : ""}${recorde ? " record" : ""}`;
+        const indicador = <Indicador situacao={situacao} />;
         return (
-          <div key={numero} className={`serie ${situacao ?? ""}${recorde ? " recorde" : ""}`}>
-            <span className="numero">{numero}</span>
-            <div className="partes">
-              {recorde && <span className="selo-recorde">Recorde pessoal!</span>}
-              <div className="parte">
-                {dupla && <span className="rotulo-parte">pesada</span>}
-                {comCarga && entrada("kg", "kg", sugestao?.kg)}
-                {comCarga && <span className="unidade">kg</span>}
-                {entrada("repeticoes", "repetições")}
-                <span className="unidade">reps</span>
-              </div>
-              {dupla && (
-                <div className="parte">
-                  <span className="rotulo-parte">leve</span>
-                  {comCarga && entrada("kg_leve", "kg leve", sugestao?.kg_leve)}
-                  {comCarga && <span className="unidade">kg</span>}
-                  {entrada("repeticoes_leve", "repetições leve")}
-                  <span className="unidade">reps</span>
+          <div key={numero} className="serie-grupo">
+            {dupla ? (
+              <div className={`th-serie-dual${classes}${comCarga ? "" : " so-reps"}`}>
+                <span className="n">{numero}</span>
+                <div className="parts">
+                  <div className="th-part">
+                    <span className="tag">Pesada</span>
+                    {comCarga && campo("kg", "kg", sugestao?.kg)}
+                    {campo("repeticoes", "repetições")}
+                  </div>
+                  <div className="th-part">
+                    <span className="tag">Leve</span>
+                    {comCarga && campo("kg_leve", "kg leve", sugestao?.kg_leve)}
+                    {campo("repeticoes_leve", "repetições leve")}
+                  </div>
                 </div>
-              )}
-            </div>
-            <span className="situacao">
-              {podeConfirmar ? (
-                <button className="confirmar" onClick={() => confirmarSugestao(numero)} aria-label={`Usar carga sugerida na série ${numero}`}>
-                  ✓
-                </button>
-              ) : (
-                situacao && SITUACAO[situacao]
-              )}
-            </span>
+                {indicador}
+              </div>
+            ) : (
+              <div className={`th-serie${classes}${comCarga ? "" : " reps-only"}`}>
+                <span className="n">{numero}</span>
+                {comCarga && campo("kg", "kg", sugestao?.kg)}
+                {campo("repeticoes", "repetições")}
+                {indicador}
+              </div>
+            )}
+            {situacao === "invalido" && (
+              <p className="th-msg" role="alert">
+                <Icone nome="alerta" pequeno />
+                Use só números. Ex.: 17,5
+              </p>
+            )}
+            {situacao === "erro" && (
+              <button className="th-msg" onClick={() => salvar(numero, r)}>
+                <Icone nome="alerta" pequeno />
+                Não salvou. Toque para tentar de novo.
+              </button>
+            )}
+            {recorde && kgAtual !== null && (
+              <div className="th-record-pop" role="status">
+                <Icone nome="trofeu" />
+                <span>Recorde pessoal</span>
+                <b className="num" style={{ marginLeft: "auto" }}>
+                  {formatarKg(kgAtual)} kg
+                </b>
+              </div>
+            )}
           </div>
         );
       })}
@@ -187,9 +255,21 @@ export default function RegistroSeries({
   );
 }
 
-const SITUACAO: Record<Situacao, string> = {
-  salvando: "…",
-  salvo: "salvo",
-  invalido: "número inválido",
-  erro: "não salvou",
+const SITUACAO: Record<Situacao, { icone: "girando" | "salvo" | "alerta"; texto: string }> = {
+  salvando: { icone: "girando", texto: "Salvando" },
+  salvo: { icone: "salvo", texto: "Salvo" },
+  invalido: { icone: "alerta", texto: "Valor inválido" },
+  erro: { icone: "alerta", texto: "Erro ao salvar" },
 };
+
+const CLASSE: Record<Situacao, string> = { salvando: "saving", salvo: "saved", invalido: "invalid", erro: "error" };
+
+function Indicador({ situacao }: { situacao?: Situacao }) {
+  if (!situacao) return <span className="th-save" aria-hidden="true" />;
+  const { icone, texto } = SITUACAO[situacao];
+  return (
+    <span className={`th-save ${CLASSE[situacao]}`} role="status" aria-label={texto} title={texto}>
+      <Icone nome={icone} />
+    </span>
+  );
+}

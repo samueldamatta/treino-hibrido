@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bateRecorde, posicoes } from "./evolucao";
+import { bateRecorde, escalaKg } from "./evolucao";
 
 describe("bater o Recorde pessoal", () => {
   it("só quando a carga passa do recorde", () => {
@@ -14,20 +14,17 @@ describe("bater o Recorde pessoal", () => {
   });
 });
 
-describe("posição dos pontos no gráfico (0 a 1, y para cima)", () => {
-  it("espalha as Semanas na horizontal e a carga entre a menor e a maior", () => {
-    expect(posicoes([30, 40, 35])).toEqual([
-      { x: 0, y: 0 },
-      { x: 0.5, y: 1 },
-      { x: 1, y: 0.5 },
-    ]);
+describe("eixo de kg do gráfico", () => {
+  it("arredonda os limites para um passo redondo", () => {
+    expect(escalaKg([50, 52.5, 57.5, 60, 62.5])).toEqual({ min: 50, max: 65, marcas: [50, 55, 60, 65] });
+    expect(escalaKg([12, 14, 16])).toEqual({ min: 12, max: 16, marcas: [12, 13, 14, 15, 16] });
   });
 
-  it("uma Semana só, ou a mesma carga em todas, fica no meio", () => {
-    expect(posicoes([40])).toEqual([{ x: 0.5, y: 0.5 }]);
-    expect(posicoes([40, 40])).toEqual([
-      { x: 0, y: 0.5 },
-      { x: 1, y: 0.5 },
-    ]);
+  it("uma carga só fica no meio, com um passo para cada lado", () => {
+    expect(escalaKg([40])).toEqual({ min: 39, max: 41, marcas: [39, 40, 41] });
+  });
+
+  it("nunca desce abaixo de zero", () => {
+    expect(escalaKg([0, 0]).min).toBe(0);
   });
 });
