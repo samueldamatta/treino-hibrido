@@ -84,7 +84,10 @@ export default function TreinoTela({ id }: { id: number }) {
     <button
       className={`th-btn block ${concluido ? "secondary" : "primary"}`}
       disabled={salvando}
-      onClick={() => salvar(() => api.concluirTreino(treino.id, !concluido))}
+      onClick={async () => {
+        const ok = await salvar(() => api.concluirTreino(treino.id, !concluido));
+        if (ok && !concluido) location.hash = `#/semana/${treino.semana}`;
+      }}
     >
       {concluido && <Icone nome="desfazer" pequeno />}
       {concluido ? "Reabrir treino" : "Concluir treino"}
