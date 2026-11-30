@@ -1,4 +1,4 @@
-import { Campos, TipoBloco } from "./api";
+import { Bloco, Campos, TipoBloco } from "./api";
 
 // Em Bi-set/Super-set a rodada só termina na Série do último Exercício.
 export function disparaIntervalo(tipo: TipoBloco, indice: number, total: number): boolean {
@@ -12,4 +12,12 @@ export function serieCompleta(c: Campos, { comCarga, dupla }: { comCarga: boolea
   if (dupla) pedidos.push("repeticoes_leve");
   if (dupla && comCarga) pedidos.push("kg_leve");
   return pedidos.every((campo) => c[campo] !== null);
+}
+
+// O que vem depois do Intervalo, para não precisar rolar a tela para descobrir.
+export function textoProxima(blocos: Bloco[], indice: number, numero: number): string | null {
+  const primeira = blocos[indice].prescricoes[0];
+  if (numero < (primeira.series ?? 0)) return `Próxima: Série ${numero + 1} · ${primeira.exercicio.nome}`;
+  const seguinte = blocos[indice + 1];
+  return seguinte ? `Próximo Bloco: ${seguinte.prescricoes[0].exercicio.nome}` : "Último Bloco do Treino";
 }

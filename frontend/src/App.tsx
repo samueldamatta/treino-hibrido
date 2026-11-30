@@ -1,11 +1,14 @@
 import { useEffect, useState } from "react";
+import { Carregando, SemConexao, Topo } from "./Comum";
 import Login from "./Login";
 import Navegacao from "./Navegacao";
+import { useTema } from "./tema";
 
 type Sessao = "verificando" | "ativa" | "ausente" | "erro";
 
 export default function App() {
   const [sessao, setSessao] = useState<Sessao>("verificando");
+  const [tema, trocarTema] = useTema();
 
   function verificar() {
     setSessao("verificando");
@@ -19,18 +22,18 @@ export default function App() {
 
   useEffect(verificar, []);
 
+  if (sessao === "ausente") return <Login tema={tema} onLogin={() => setSessao("ativa")} />;
+
   return (
-    <main className="app">
-      <h1>
-        <a href="#/">Treino Híbrido</a>
-      </h1>
-      {sessao === "ausente" && <Login onLogin={() => setSessao("ativa")} />}
+    <div className="th">
+      <Topo tema={tema} onTrocarTema={trocarTema} />
+      {sessao === "verificando" && <Carregando />}
       {sessao === "ativa" && <Navegacao />}
       {sessao === "erro" && (
-        <p className="erro" role="alert">
-          Servidor fora do ar. <button onClick={verificar}>Tentar de novo</button>
-        </p>
+        <div className="estado-cheio">
+          <SemConexao onTentar={verificar} />
+        </div>
       )}
-    </main>
+    </div>
   );
 }
