@@ -1,5 +1,6 @@
 import { ChangeEvent, useEffect, useRef, useState } from "react";
 import { Campos, Prescricao, Serie, TipoBloco, api, formatarKg, textoPrescricao } from "./api";
+import { serieCompleta } from "./disparo";
 
 type Campo = keyof Campos;
 type Rascunho = Record<Campo, string>;
@@ -30,7 +31,15 @@ function paraCampos(r: Rascunho): Campos | null {
   return campos;
 }
 
-export default function RegistroSeries({ p, tipo }: { p: Prescricao; tipo: TipoBloco }) {
+export default function RegistroSeries({
+  p,
+  tipo,
+  onSerieCompleta,
+}: {
+  p: Prescricao;
+  tipo: TipoBloco;
+  onSerieCompleta?: () => void;
+}) {
   const total = tipo === "aquecimento" ? 0 : (p.series ?? 0);
   const dupla = tipo === "drop_set" || tipo === "seis_pesada_doze_leve";
   const comCarga = p.exercicio.com_carga;
@@ -46,6 +55,10 @@ export default function RegistroSeries({ p, tipo }: { p: Prescricao; tipo: TipoB
   // Uma fila por Série: um envio antigo nunca chega depois do novo.
   const filas = useRef(new Map<number, Promise<unknown>>());
   const versoes = useRef(new Map<number, number>());
+  // Séries já completas não disparam o Intervalo de novo ao serem corrigidas.
+  const completas = useRef(
+    new Set(p.series_feitas.filter((s) => serieCompleta(s, { comCarga, dupla })).map((s) => s.numero)),
+  );
 
   function salvar(numero: number, rascunho: Rascunho, saindo = false) {
     const pendente = pendentes.current.get(numero);
@@ -54,6 +67,10 @@ export default function RegistroSeries({ p, tipo }: { p: Prescricao; tipo: TipoB
     const campos = paraCampos(rascunho);
     const marcar = (s: Situacao) => setSituacoes((atual) => ({ ...atual, [numero]: s }));
     if (!campos) return marcar("invalido");
+    if (serieCompleta(campos, { comCarga, dupla }) && !completas.current.has(numero) && !saindo) {
+      completas.current.add(numero);
+      onSerieCompleta?.();
+    }
     const versao = (versoes.current.get(numero) ?? 0) + 1;
     versoes.current.set(numero, versao);
     const atual = () => versoes.current.get(numero) === versao;

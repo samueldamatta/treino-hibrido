@@ -1,11 +1,15 @@
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { ErroApi, Exercicio, Prescricao, TIPOS, TipoBloco, Treino, api, formatarData, textoIntervalo, textoPrescricao } from "./api";
 import RegistroSeries from "./Series";
+import { disparaIntervalo } from "./disparo";
+import { Timer, iniciar } from "./intervalo";
+import TimerIntervalo from "./TimerIntervalo";
 
 export default function TreinoTela({ id }: { id: number }) {
   const [treino, setTreino] = useState<Treino | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [salvando, setSalvando] = useState(false);
+  const [timer, setTimer] = useState<Timer | null>(null);
 
   const carregar = useCallback(
     () =>
@@ -56,11 +60,16 @@ export default function TreinoTela({ id }: { id: number }) {
               <span className="tipo">{TIPOS[b.tipo]}</span>
               <span className="intervalo">Intervalo {textoIntervalo(b.intervalo_seg)}</span>
             </header>
-            {b.prescricoes.map((p) => (
+            {b.prescricoes.map((p, j) => (
               <LinhaPrescricao
                 key={p.id}
                 p={p}
                 tipo={b.tipo}
+                onSerieCompleta={
+                  b.intervalo_seg > 0 && disparaIntervalo(b.tipo, j, b.prescricoes.length)
+                    ? () => setTimer(iniciar(b.intervalo_seg, Date.now()))
+                    : undefined
+                }
                 desabilitado={salvando}
                 onCheck={(feito) => salvar(() => api.concluirExercicio(p.id, feito))}
                 onVideo={(video) => salvar(() => api.trocarVideo(p.exercicio.id, video))}
@@ -80,6 +89,7 @@ export default function TreinoTela({ id }: { id: number }) {
           {concluido ? "Reabrir treino" : "Concluir treino"}
         </button>
       </div>
+      <TimerIntervalo timer={timer} onMudar={setTimer} />
     </section>
   );
 }
@@ -88,12 +98,14 @@ function LinhaPrescricao({
   p,
   tipo,
   desabilitado,
+  onSerieCompleta,
   onCheck,
   onVideo,
 }: {
   p: Prescricao;
   tipo: TipoBloco;
   desabilitado: boolean;
+  onSerieCompleta?: () => void;
   onCheck: (feito: boolean) => void;
   onVideo: (video: string | null) => Promise<boolean>;
 }) {
@@ -133,7 +145,7 @@ function LinhaPrescricao({
       {editando && (
         <EditarVideo exercicio={p.exercicio} onSalvar={(v) => onVideo(v).then((ok) => ok && setEditando(false))} />
       )}
-      <RegistroSeries p={p} tipo={tipo} />
+      <RegistroSeries p={p} tipo={tipo} onSerieCompleta={onSerieCompleta} />
     </div>
   );
 }

@@ -329,7 +329,8 @@ h2 {
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
-  padding-bottom: 2rem;
+  /* Espaço para o timer de Intervalo, que fica fixo embaixo. */
+  padding-bottom: 6rem;
 }
 
 .rodape button {
@@ -447,4 +448,48 @@ h2 {
   border: 1px solid var(--linha);
   background: transparent;
   color: var(--muted);
+}
+
+.timer {
+  position: fixed;
+  left: 50%;
+  bottom: calc(1rem + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  width: min(calc(100% - 2rem), 30rem);
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem;
+  border-radius: 0.75rem;
+  border: 1px solid var(--linha);
+  background: var(--card);
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.15);
+}
+
+.timer .tempo {
+  flex: 1;
+  text-align: center;
+  font-size: 1.5rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.timer button {
+  font: inherit;
+  min-width: 2.75rem;
+  height: 2.75rem;
+  padding: 0 0.5rem;
+  border-radius: 0.5rem;
+  border: 1px solid var(--linha);
+  background: transparent;
+  color: var(--fg);
+}
+
+.timer.acabou {
+  border-color: var(--ok);
+}
+
+.timer.acabou .tempo {
+  color: var(--ok);
+  font-size: 1.125rem;
 }
