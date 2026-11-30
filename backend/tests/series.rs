@@ -173,3 +173,21 @@ async fn clearing_and_retyping_an_old_set_does_not_make_it_the_newest(db: PgPool
     let supino_3x15 = prescricao(&cliente, 1, "A", 1, 0).await;
     assert_eq!(supino_3x15["sugestao"]["kg"], 50.0);
 }
+
+#[sqlx::test]
+async fn each_prescription_carries_the_record_set_outside_it(db: PgPool) {
+    let cliente = Cliente::com_programa(db).await;
+    let supino_a = prescricao(&cliente, 1, "A", 1, 0).await;
+    let supino_c = prescricao(&cliente, 1, "C", 1, 1).await;
+    let cadeira_drop = prescricao(&cliente, 1, "A", 2, 0).await;
+    registrar(&cliente, &supino_a, 1, json!({ "kg": 30, "repeticoes": 15 })).await;
+    registrar(&cliente, &supino_a, 2, json!({ "kg": 45, "repeticoes": 15 })).await;
+    registrar(&cliente, &supino_c, 1, json!({ "kg": 40, "repeticoes": 12 })).await;
+    registrar(&cliente, &cadeira_drop, 1, json!({ "kg": 50, "repeticoes": 10, "kg_leve": 70, "repeticoes_leve": 8 })).await;
+
+    assert_eq!(prescricao(&cliente, 1, "A", 1, 0).await["recorde"], 40.0);
+    assert_eq!(prescricao(&cliente, 1, "C", 1, 1).await["recorde"], 45.0);
+    assert_eq!(prescricao(&cliente, 5, "A", 0, 0).await["recorde"], 45.0);
+    assert_eq!(prescricao(&cliente, 1, "B", 1, 0).await["recorde"], 50.0);
+    assert_eq!(prescricao(&cliente, 1, "A", 2, 0).await["recorde"], Value::Null);
+}
