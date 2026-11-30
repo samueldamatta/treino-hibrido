@@ -145,7 +145,10 @@ export default function RegistroSeries({
           />
         );
         const podeConfirmar = sugestao !== null && r.kg === "";
-        const recorde = comCarga && bateRecorde(paraCampos(r)?.kg ?? null, p.recorde);
+        // Uma Série anterior desta Prescrição que já bateu o recorde vira o novo alvo.
+        const anteriores = Array.from({ length: numero - 1 }, (_, i) => paraCampos(rascunhos[i + 1])?.kg ?? null);
+        const alvo = p.recorde === null ? null : Math.max(p.recorde, ...anteriores.filter((kg) => kg !== null));
+        const recorde = comCarga && bateRecorde(paraCampos(r)?.kg ?? null, alvo);
         return (
           <div key={numero} className={`serie ${situacao ?? ""}${recorde ? " recorde" : ""}`}>
             <span className="numero">{numero}</span>
