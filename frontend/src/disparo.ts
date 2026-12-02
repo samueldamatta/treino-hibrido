@@ -6,12 +6,10 @@ export function disparaIntervalo(tipo: TipoBloco, indice: number, total: number)
   return !emRodada || indice === total - 1;
 }
 
-export function serieCompleta(c: Campos, { comCarga, dupla }: { comCarga: boolean; dupla: boolean }): boolean {
-  const pedidos: (keyof Campos)[] = ["repeticoes"];
-  if (comCarga) pedidos.push("kg");
-  if (dupla) pedidos.push("repeticoes_leve");
-  if (dupla && comCarga) pedidos.push("kg_leve");
-  return pedidos.every((campo) => c[campo] !== null);
+// A Carga é o último campo da Série: com parte leve, a Carga leve; sem carga, as repetições.
+export function cargaRegistrada(c: Campos, { comCarga, dupla }: { comCarga: boolean; dupla: boolean }): boolean {
+  const campo: keyof Campos = dupla ? (comCarga ? "kg_leve" : "repeticoes_leve") : comCarga ? "kg" : "repeticoes";
+  return c[campo] !== null;
 }
 
 // O que vem depois do Intervalo, para não precisar rolar a tela para descobrir.

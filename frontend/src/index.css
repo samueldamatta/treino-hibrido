@@ -189,7 +189,7 @@ button.th-msg { all: unset; cursor: pointer; font: 500 13px/18px var(--font-body
 
 /* Séries: variações que o protótipo não cobria */
 .serie-grupo { display: flex; flex-direction: column; gap: 6px; }
-.th-series-head.so-reps { grid-template-columns: 32px 1fr 28px; }
+.th-series-head.so-reps { grid-template-columns: 32px 1fr 28px var(--touch-min); }
 .th-serie-dual.so-reps .th-part { grid-template-columns: 58px 1fr; }
 .th-serie-dual.done .n { color: var(--brand-text); }
 .th-serie-dual.record { background: var(--record-soft); box-shadow: inset 0 0 0 2px var(--record); border-radius: var(--radius-md); padding: 6px; }
