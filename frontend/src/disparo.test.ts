@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { Bloco } from "./api";
-import { disparaIntervalo, serieCompleta, textoProxima } from "./disparo";
+import { cargaRegistrada, disparaIntervalo, textoProxima } from "./disparo";
 
 describe("qual Exercício do Bloco dispara o Intervalo", () => {
   it("em Bi-set e Super-set, só o segundo Exercício", () => {
@@ -16,25 +16,23 @@ describe("qual Exercício do Bloco dispara o Intervalo", () => {
   });
 });
 
-describe("Série completa", () => {
+describe("Carga registrada", () => {
   const vazia = { kg: null, repeticoes: null, kg_leve: null, repeticoes_leve: null };
 
-  it("pede carga e repetições", () => {
+  it("basta a carga, sem esperar as repetições", () => {
     const simples = { comCarga: true, dupla: false };
-    expect(serieCompleta({ ...vazia, kg: 40 }, simples)).toBe(false);
-    expect(serieCompleta({ ...vazia, repeticoes: 12 }, simples)).toBe(false);
-    expect(serieCompleta({ ...vazia, kg: 40, repeticoes: 12 }, simples)).toBe(true);
+    expect(cargaRegistrada({ ...vazia, repeticoes: 12 }, simples)).toBe(false);
+    expect(cargaRegistrada({ ...vazia, kg: 40 }, simples)).toBe(true);
   });
 
-  it("sem carga, bastam as repetições", () => {
-    expect(serieCompleta({ ...vazia, repeticoes: 15 }, { comCarga: false, dupla: false })).toBe(true);
+  it("sem carga, as repetições", () => {
+    expect(cargaRegistrada({ ...vazia, repeticoes: 15 }, { comCarga: false, dupla: false })).toBe(true);
   });
 
-  it("com parte leve, pede as duas partes", () => {
+  it("com parte leve, a carga leve", () => {
     const dupla = { comCarga: true, dupla: true };
-    expect(serieCompleta({ ...vazia, kg: 40, repeticoes: 6 }, dupla)).toBe(false);
-    expect(serieCompleta({ kg: 40, repeticoes: 6, kg_leve: 20, repeticoes_leve: 12 }, dupla)).toBe(true);
-    expect(serieCompleta({ ...vazia, repeticoes: 6, repeticoes_leve: 12 }, { comCarga: false, dupla: true })).toBe(true);
+    expect(cargaRegistrada({ ...vazia, kg: 40, repeticoes: 6 }, dupla)).toBe(false);
+    expect(cargaRegistrada({ ...vazia, kg: 40, kg_leve: 20 }, dupla)).toBe(true);
   });
 });
 

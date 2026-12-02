@@ -1,7 +1,7 @@
-import { ChangeEvent, useEffect, useRef, useState } from "react";
+import { ChangeEvent, useEffect, useReducer, useRef, useState } from "react";
 import { Campos, Prescricao, Serie, TipoBloco, api, formatarKg, textoPrescricao } from "./api";
 import Icone from "./Icone";
-import { serieCompleta } from "./disparo";
+import { cargaRegistrada } from "./disparo";
 import { bateRecorde } from "./evolucao";
 
 type Campo = keyof Campos;
@@ -48,7 +48,7 @@ export default function RegistroSeries({
 }: {
   p: Prescricao;
   tipo: TipoBloco;
-  // numero: a Série que acabou de ficar completa.
+  // numero: a Série que acabou de ser feita (Carga registrada).
   onSerieCompleta?: (numero: number) => void;
   onTodasCompletas?: () => void;
 }) {
@@ -67,23 +67,29 @@ export default function RegistroSeries({
   // Uma fila por Série: um envio antigo nunca chega depois do novo.
   const filas = useRef(new Map<number, Promise<unknown>>());
   const versoes = useRef(new Map<number, number>());
-  // Séries já completas não disparam o Intervalo de novo ao serem corrigidas.
-  const completas = useRef(
-    new Set(p.series_feitas.filter((s) => serieCompleta(s, { comCarga, dupla })).map((s) => s.numero)),
+  // Séries já feitas não disparam o Intervalo de novo ao serem corrigidas.
+  const feitas = useRef(
+    new Set(p.series_feitas.filter((s) => cargaRegistrada(s, { comCarga, dupla })).map((s) => s.numero)),
   );
+  const [, redesenhar] = useReducer((n: number) => n + 1, 0);
 
-  function salvar(numero: number, rascunho: Rascunho, saindo = false) {
+  function marcarFeita(numero: number) {
+    if (feitas.current.has(numero)) return;
+    feitas.current.add(numero);
+    redesenhar();
+    onSerieCompleta?.(numero);
+    if (feitas.current.size >= total) onTodasCompletas?.();
+  }
+
+  // disparar: false quando a Carga veio da sugestão, não de uma Série feita.
+  function salvar(numero: number, rascunho: Rascunho, saindo = false, disparar = true) {
     const pendente = pendentes.current.get(numero);
     if (pendente) clearTimeout(pendente.timer);
     pendentes.current.delete(numero);
     const campos = paraCampos(rascunho);
     const marcar = (s: Situacao) => setSituacoes((atual) => ({ ...atual, [numero]: s }));
     if (!campos) return marcar("invalido");
-    if (serieCompleta(campos, { comCarga, dupla }) && !completas.current.has(numero) && !saindo) {
-      completas.current.add(numero);
-      onSerieCompleta?.(numero);
-      if (completas.current.size >= total) onTodasCompletas?.();
-    }
+    if (disparar && !saindo && cargaRegistrada(campos, { comCarga, dupla })) marcarFeita(numero);
     const versao = (versoes.current.get(numero) ?? 0) + 1;
     versoes.current.set(numero, versao);
     const atual = () => versoes.current.get(numero) === versao;
@@ -102,7 +108,7 @@ export default function RegistroSeries({
     setRascunhos((atual) => ({ ...atual, [numero]: rascunho }));
     const anterior = pendentes.current.get(numero);
     if (anterior) clearTimeout(anterior.timer);
-    if (imediato) return salvar(numero, rascunho);
+    if (imediato) return salvar(numero, rascunho, false, false);
     const timer = window.setTimeout(() => salvar(numero, rascunho), ESPERA_MS);
     pendentes.current.set(numero, { timer, rascunho });
   }
@@ -200,7 +206,7 @@ export default function RegistroSeries({
         const alvo = p.recorde === null ? null : Math.max(p.recorde, ...anteriores.filter((kg) => kg !== null));
         const kgAtual = paraCampos(r)?.kg ?? null;
         const recorde = comCarga && bateRecorde(kgAtual, alvo);
-        const feita = serieCompleta(paraCampos(r) ?? { kg: null, repeticoes: null, kg_leve: null, repeticoes_leve: null }, { comCarga, dupla });
+        const feita = feitas.current.has(numero);
         const classes = `${feita ? " done" : ""}${recorde ? " record" : ""}`;
         const indicador = <Indicador situacao={situacao} />;
         return (
