@@ -157,7 +157,7 @@ export default function TreinoTela({ id }: { id: number }) {
           {timer ?? (
             <div className="th-card painel-vazio">
               <Icone nome="relogio" />
-              O Intervalo começa aqui quando uma Série termina.
+              O Intervalo começa aqui quando você registra a Carga ou marca a Série.
             </div>
           )}
           <div className="th-card" style={{ padding: 16, display: "flex", flexDirection: "column", gap: 16 }}>

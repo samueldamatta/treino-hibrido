@@ -48,7 +48,7 @@ export default function RegistroSeries({
 }: {
   p: Prescricao;
   tipo: TipoBloco;
-  // numero: a Série que acabou de ser feita (Carga registrada).
+  // numero: a Série que acabou de ser feita (Carga registrada ou check marcado).
   onSerieCompleta?: (numero: number) => void;
   onTodasCompletas?: () => void;
 }) {
@@ -79,6 +79,12 @@ export default function RegistroSeries({
     redesenhar();
     onSerieCompleta?.(numero);
     if (feitas.current.size >= total) onTodasCompletas?.();
+  }
+
+  function alternarCheck(numero: number) {
+    if (!feitas.current.has(numero)) return marcarFeita(numero);
+    feitas.current.delete(numero);
+    redesenhar();
   }
 
   // disparar: false quando a Carga veio da sugestão, não de uma Série feita.
@@ -177,6 +183,7 @@ export default function RegistroSeries({
           {comCarga && <span>Carga</span>}
           <span>Repetições</span>
           <span />
+          <span />
         </div>
       )}
       {Array.from({ length: total }, (_, i) => i + 1).map((numero) => {
@@ -208,7 +215,20 @@ export default function RegistroSeries({
         const recorde = comCarga && bateRecorde(kgAtual, alvo);
         const feita = feitas.current.has(numero);
         const classes = `${feita ? " done" : ""}${recorde ? " record" : ""}`;
-        const indicador = <Indicador situacao={situacao} />;
+        const indicador = (
+          <>
+            <Indicador situacao={situacao} />
+            <button
+              className={`th-check${feita ? " on" : ""}`}
+              role="checkbox"
+              aria-checked={feita}
+              aria-label={`Série ${numero} de ${p.exercicio.nome} feita`}
+              onClick={() => alternarCheck(numero)}
+            >
+              {feita && <Icone nome="check" pequeno />}
+            </button>
+          </>
+        );
         return (
           <div key={numero} className="serie-grupo">
             {dupla ? (
